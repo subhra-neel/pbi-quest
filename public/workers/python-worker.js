@@ -1,0 +1,131 @@
+/* Runs learner Python (pandas, numpy, matplotlib) in Pyodide, off the main thread. */
+const CANDIDATES = [
+  "https://cdn.jsdelivr.net/pyodide/v0.27.7/full/",
+  "https://cdn.jsdelivr.net/pyodide/v0.27.5/full/",
+  "https://cdn.jsdelivr.net/pyodide/v0.26.4/full/",
+];
+
+let pyodideReady = null;
+
+async function boot() {
+  let lastErr;
+  for (const base of CANDIDATES) {
+    try {
+      importScripts(base + "pyodide.js");
+      const py = await loadPyodide({ indexURL: base });
+      await py.loadPackage(["pandas", "matplotlib"]);
+      await py.runPythonAsync(`
+import io, json, base64, sys, math, datetime
+import pandas as pd
+import numpy as np
+import matplotlib
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+
+def __pbi_load(tables_json):
+    spec = json.loads(tables_json)
+    out = {}
+    for name, t in spec.items():
+        df = pd.read_csv(io.StringIO(t["csv"]), keep_default_na=True)
+        for c in t["dates"]:
+            if c in df.columns:
+                df[c] = pd.to_datetime(df[c])
+        for c in t["bools"]:
+            if c in df.columns:
+                df[c] = df[c].astype(bool)
+        out[name] = df
+    return out
+
+def __pbi_cell(v):
+    if v is None:
+        return None
+    if isinstance(v, (pd.Timestamp, datetime.datetime, datetime.date)):
+        try:
+            if pd.isna(v):
+                return None
+        except Exception:
+            pass
+        return v.strftime("%Y-%m-%d")
+    if isinstance(v, (np.bool_, bool)):
+        return bool(v)
+    if isinstance(v, (np.integer,)):
+        return int(v)
+    if isinstance(v, (np.floating, float)):
+        f = float(v)
+        return None if math.isnan(f) else f
+    try:
+        if pd.isna(v):
+            return None
+    except Exception:
+        pass
+    return str(v) if not isinstance(v, (int, str)) else v
+
+def __pbi_serialize(obj):
+    if isinstance(obj, pd.Series):
+        name = obj.name if obj.name is not None else "value"
+        obj = obj.reset_index() if not isinstance(obj.index, pd.RangeIndex) else obj.to_frame(name=name)
+    if isinstance(obj, pd.DataFrame):
+        df = obj
+        if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
+            df = df.reset_index()
+        cols = [str(c) if not isinstance(c, tuple) else "_".join(str(x) for x in c if str(x)) for c in df.columns]
+        rows = [[__pbi_cell(v) for v in r] for r in df.itertuples(index=False, name=None)]
+        return {"kind": "table", "columns": cols, "rows": rows[:5000]}
+    return {"kind": "value", "value": __pbi_cell(obj) if not isinstance(obj, (list, dict, tuple)) else json.loads(json.dumps(obj, default=str))}
+`);
+      return py;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("Couldn't load Python");
+}
+
+self.onmessage = async (ev) => {
+  const { id, type, code, tables, dataset, resultVar } = ev.data;
+  try {
+    if (!pyodideReady) pyodideReady = boot();
+    const py = await pyodideReady;
+    if (type === "warmup") {
+      self.postMessage({ id, ok: true, warm: true });
+      return;
+    }
+    let stdout = "";
+    py.setStdout({ batched: (s) => (stdout += s + "\n") });
+    py.setStderr({ batched: (s) => (stdout += s + "\n") });
+    py.globals.set("__pbi_tables_json", JSON.stringify(tables));
+    await py.runPythonAsync(`
+plt.close("all")
+__pbi_t = __pbi_load(__pbi_tables_json)
+for __k, __v in __pbi_t.items():
+    globals()[__k] = __v
+tables = __pbi_t
+dataset = __pbi_t.get(${JSON.stringify(dataset || "")}, None)
+if dataset is not None:
+    dataset = dataset.copy()
+for __n in [${JSON.stringify(resultVar || "result")}]:
+    globals().pop(__n, None)
+`);
+    await py.runPythonAsync(code);
+    const out = await py.runPythonAsync(`
+__pbi_out = {"result": None, "image": None}
+if ${JSON.stringify(resultVar || "result")} in globals():
+    __pbi_out["result"] = __pbi_serialize(globals()[${JSON.stringify(resultVar || "result")}])
+if plt.get_fignums():
+    __buf = io.BytesIO()
+    plt.gcf().savefig(__buf, format="png", dpi=90, bbox_inches="tight")
+    __pbi_out["image"] = "data:image/png;base64," + base64.b64encode(__buf.getvalue()).decode()
+json.dumps(__pbi_out)
+`);
+    const parsed = JSON.parse(out);
+    self.postMessage({ id, ok: true, stdout, result: parsed.result, image: parsed.image });
+  } catch (e) {
+    let msg = String((e && e.message) || e);
+    // Keep only the useful tail of a Python traceback.
+    const lines = msg.split("\n").filter((l) => l.trim());
+    const userLine = lines.filter((l) => l.includes('File "<exec>"')).pop();
+    const last = lines[lines.length - 1] || msg;
+    msg = userLine ? `${last}\n(${userLine.trim().replace('File "<exec>", ', "")})` : last;
+    self.postMessage({ id, ok: false, error: msg });
+  }
+};

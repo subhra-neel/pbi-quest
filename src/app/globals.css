@@ -1,0 +1,246 @@
+@import "tailwindcss";
+
+/* Tokens. The canvas is Power BI's report grey-blue; gold is kept for rewards;
+   each language owns one hue. */
+:root {
+  --canvas: #eef1f4;
+  --surface: #ffffff;
+  --sunk: #f6f8fa;
+  --ink: #14202b;
+  --muted: #5b6875;
+  --line: #d3dae1;
+  --line-strong: #b7c1cb;
+  --focus: #2f6fde;
+  --gold: #f2c811;
+  --gold-ink: #6b5400;
+  --gold-soft: #fdf5cc;
+  --good: #1e9e62;
+  --good-soft: #e3f5ec;
+  --bad: #d23b3b;
+  --bad-soft: #fbe7e7;
+  --heart: #e0445a;
+
+  --dax: #c98600;
+  --dax-soft: #fbf0d9;
+  --dax-ink: #6e4900;
+  --m: #1f8a70;
+  --m-soft: #dff2ec;
+  --m-ink: #0e4e3f;
+  --sql: #2f6fde;
+  --sql-soft: #e3ecfc;
+  --sql-ink: #183d84;
+  --py: #6b4fd8;
+  --py-soft: #ece7fc;
+  --py-ink: #3b2a8a;
+  --r: #c93c55;
+  --r-soft: #fae4e8;
+  --r-ink: #7a1f30;
+
+  --code-bg: #f7f9fb;
+  --shadow: 0 1px 0 rgba(20, 32, 43, 0.06), 0 6px 18px -10px rgba(20, 32, 43, 0.25);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --canvas: #0f151b;
+    --surface: #17202a;
+    --sunk: #121a22;
+    --ink: #e6ecf1;
+    --muted: #93a1ae;
+    --line: #2a3643;
+    --line-strong: #3a4857;
+    --focus: #79a6f6;
+    --gold: #f2c811;
+    --gold-ink: #f7dc5c;
+    --gold-soft: #3a3210;
+    --good: #45c486;
+    --good-soft: #143326;
+    --bad: #f07575;
+    --bad-soft: #3a1b1d;
+    --heart: #ff6b81;
+    --dax: #f0b23a;
+    --dax-soft: #382a0e;
+    --dax-ink: #f6cf7d;
+    --m: #4cc3a2;
+    --m-soft: #10302a;
+    --m-ink: #8ee0c8;
+    --sql: #79a6f6;
+    --sql-soft: #16274a;
+    --sql-ink: #b3cdfb;
+    --py: #a48df2;
+    --py-soft: #261f47;
+    --py-ink: #cdc0fa;
+    --r: #f07a90;
+    --r-soft: #3c1a22;
+    --r-ink: #f9b6c3;
+    --code-bg: #121a22;
+    --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 8px 22px -12px rgba(0, 0, 0, 0.7);
+  }
+}
+
+@theme inline {
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-sunk: var(--sunk);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-gold: var(--gold);
+  --color-gold-ink: var(--gold-ink);
+  --color-gold-soft: var(--gold-soft);
+  --color-good: var(--good);
+  --color-good-soft: var(--good-soft);
+  --color-bad: var(--bad);
+  --color-bad-soft: var(--bad-soft);
+  --color-heart: var(--heart);
+  --color-focus: var(--focus);
+  --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
+  --font-display: "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  background: var(--canvas);
+  color: var(--ink);
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+}
+
+h1,
+h2,
+h3 {
+  font-family: var(--font-display);
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+code,
+pre,
+kbd {
+  font-family: var(--font-mono);
+}
+
+.prose-lite p + p,
+.prose-lite p + ul,
+.prose-lite ul + p {
+  margin-top: 0.7em;
+}
+.prose-lite ul {
+  list-style: disc;
+  padding-left: 1.2em;
+}
+.prose-lite li + li {
+  margin-top: 0.3em;
+}
+.prose-lite code {
+  font-size: 0.88em;
+  background: var(--sunk);
+  border: 1px solid var(--line);
+  padding: 0.05em 0.35em;
+  border-radius: 5px;
+  white-space: nowrap;
+}
+.prose-lite strong {
+  font-weight: 650;
+}
+
+/* The one orchestrated moment: the reward burst after a lesson. */
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.rise {
+  animation: rise 420ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes shake {
+  10%,
+  90% {
+    transform: translateX(-1px);
+  }
+  20%,
+  80% {
+    transform: translateX(3px);
+  }
+  30%,
+  50%,
+  70% {
+    transform: translateX(-5px);
+  }
+  40%,
+  60% {
+    transform: translateX(5px);
+  }
+}
+.shake {
+  animation: shake 380ms both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .rise,
+  .shake {
+    animation: none;
+  }
+  * {
+    transition: none !important;
+  }
+}
+
+/* CodeMirror theme, driven by tokens */
+.cm-editor {
+  background: var(--code-bg);
+  color: var(--ink);
+  font-size: 14px;
+  border-radius: 10px;
+}
+.cm-editor.cm-focused {
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.cm-scroller {
+  font-family: var(--font-mono) !important;
+  line-height: 1.6;
+}
+.cm-gutters {
+  background: transparent !important;
+  border-right: 1px solid var(--line) !important;
+  color: var(--muted) !important;
+}
+.cm-activeLine,
+.cm-activeLineGutter {
+  background: color-mix(in srgb, var(--focus) 6%, transparent) !important;
+}
+.cm-cursor {
+  border-left-color: var(--ink) !important;
+}
+.cm-selectionBackground,
+.cm-focused .cm-selectionBackground,
+::selection {
+  background: color-mix(in srgb, var(--focus) 22%, transparent) !important;
+}
+.cm-tooltip {
+  background: var(--surface) !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.cm-tooltip-autocomplete ul li[aria-selected] {
+  background: var(--sql-soft) !important;
+  color: var(--ink) !important;
+}
