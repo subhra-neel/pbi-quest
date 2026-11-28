@@ -17,6 +17,8 @@ Auth settings live in the Supabase dashboard (Authentication):
 
 ## Vercel
 
+Project `pbi-quest` (team subhra-s-team), linked to this repository: every push to `main` deploys to production, other branches get preview URLs.
+
 Environment variables (Production, Preview, Development):
 
 | Name | Value |
