@@ -1140,6 +1140,22 @@ export class Evaluator {
         const keep = t.rows.map((r, i) => [r, i] as const).filter(([r]) => (e.name === "INTERSECT" ? u.has(tupleKey(r)) : !u.has(tupleKey(r))));
         return new DTable(t.cols, keep.map(([r]) => r), t.refs ? keep.map(([, i]) => t.refs![i]) : undefined);
       }
+      case "INFO.VIEW.RELATIONSHIPS": {
+        // The key columns of Power BI's INFO.VIEW.RELATIONSHIPS() (the real one has a few more).
+        const disp = (t: string, c: string) => {
+          const pt = this.model.table(t);
+          return { t: pt.name, c: pt.cols[pt.colIndex.get(c.toLowerCase())!] ?? c };
+        };
+        const rows = this.model.rels.map((r) => {
+          const f = disp(r.from.table, r.from.column);
+          const to = disp(r.to.table, r.to.column);
+          return [`'${f.t}'[${f.c}] *:1 '${to.t}'[${to.c}]`, r.active, "OneDirection", f.t, f.c, "Many", to.t, to.c, "One"] as Scalar[];
+        });
+        return new DTable(
+          ["Relationship", "IsActive", "CrossFilteringBehavior", "FromTable", "FromColumn", "FromCardinality", "ToTable", "ToColumn", "ToCardinality"].map((name) => ({ name })),
+          rows,
+        );
+      }
       case "ROW": {
         const cols: ColInfo[] = [];
         const vals: Scalar[] = [];

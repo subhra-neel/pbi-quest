@@ -4,6 +4,7 @@
  */
 import type { Cell, CheckSpec, GradeResult, ResultTable, RunOutput } from "./types";
 import { columnValues, DaxError, evaluateGrid, functionsInProgram, loadProgram, runQueries } from "./dax/engine";
+import { evaluateVisual } from "./dax/visual";
 import { MDuration, MError, MErrorCell, MFunction, MRecord, MTable, MType, runM, type MValue } from "./m/interpreter";
 
 export function toCell(v: unknown): Cell {
@@ -34,6 +35,10 @@ export function runDaxPure(code: string, spec: CheckSpec): RunOutput {
     if (d?.mode === "column") {
       const r = columnValues(run, d.column);
       return { ok: true, table: { columns: r.columns, rows: r.rows.map((x) => x.map(toCell)) } };
+    }
+    if (d?.mode === "visual") {
+      const g = evaluateVisual(run, d);
+      return { ok: true, table: { columns: g.columns, rows: g.rows.map((x) => x.map(toCell)) } };
     }
     if (d?.mode === "measure") {
       const g = evaluateGrid(run, d);
@@ -142,6 +147,9 @@ export function compareTables(user: ResultTable, expected: ResultTable, opts: { 
 }
 
 /** Keyword / function usage checks shared by all languages. */
+/** DAX words that aren't function calls, so they're found in the text instead. */
+const DAX_KEYWORDS = new Set(["VAR", "RETURN", "DEFINE", "EVALUATE", "MEASURE", "ASC", "DESC", "ROWS", "COLUMNS", "HIGHESTPARENT", "LOWESTPARENT", "REL", "ABS", "BOTH", "NONE", "ONEWAY"]);
+
 export function usageProblems(lang: string, code: string, spec: CheckSpec): string[] {
   const problems: string[] = [];
   let used: Set<string> | null = null;
@@ -154,7 +162,7 @@ export function usageProblems(lang: string, code: string, spec: CheckSpec): stri
   }
   const stripped = code.replace(/\/\/[^\n]*|--[^\n]*|#[^\n]*/g, "");
   const has = (kw: string) => {
-    if (used && /^[A-Z0-9.]+$/.test(kw)) return used.has(kw.toUpperCase());
+    if (used && /^[A-Z0-9.]+$/.test(kw) && !DAX_KEYWORDS.has(kw)) return used.has(kw.toUpperCase());
     const re = new RegExp(`(^|[^A-Za-z0-9_])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9_]|$)`, /^[a-z]/.test(kw) ? "" : "i");
     return re.test(stripped);
   };

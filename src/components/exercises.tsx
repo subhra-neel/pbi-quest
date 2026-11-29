@@ -365,14 +365,15 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
   if (!c) return null;
   const tablesMentioned = TABLE_NAMES.filter((t) => new RegExp(`\\b${t}\\b`).test(c.solution + c.prompt));
   const isDaxMeasure = lang === "dax" && c.check.dax?.mode === "measure";
+  const isVisualCalc = lang === "dax" && c.check.dax?.mode === "visual";
 
   return (
     <div className="flex flex-col gap-4">
       <div className="text-sm font-semibold" style={{ color: LANG_META[lang].ink }}>
-        Hands-on {isDaxMeasure ? "· your measure is shown in a matrix visual" : ""}
+        Hands-on {isDaxMeasure ? "· your measure is shown in a matrix visual" : isVisualCalc ? "· visual calculations on a matrix visual" : ""}
       </div>
       <h2 className="text-[1.35rem] font-bold leading-snug">{inline(c.prompt)}</h2>
-      {isDaxMeasure && c.check.dax?.mode === "measure" && (
+      {(c.check.dax?.mode === "measure" || c.check.dax?.mode === "visual") && lang === "dax" && (
         <p className="text-sm text-muted">
           Visual: rows = {c.check.dax.rows.join(", ")}
           {c.check.dax.slicers?.length ? ` · slicer: ${c.check.dax.slicers.map((s) => `${s.column} = ${s.values.join(", ")}`).join("; ")}` : ""}

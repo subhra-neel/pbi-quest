@@ -37,7 +37,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 129 lessons across 50 units (303 graded coding challenges) — including business-metrics units in every
+- 133 lessons across 52 units — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
@@ -67,6 +67,11 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   unit plus coding challenges, marked at the end with a per-unit breakdown,
   missed questions with explanations and links back to the lessons; best scores
   are saved with progress
+- Visual calculations (RUNNINGSUM, MOVINGAVERAGE, PREVIOUS/NEXT, FIRST/LAST,
+  COLLAPSE/COLLAPSEALL with resets) graded on the visual's own matrix
+  (`src/lib/engines/dax/visual.ts`, check mode `visual`), and a DAX query view
+  unit (test-then-commit workflow, debugging measures, column statistics,
+  duplicate checks, INFO.VIEW.RELATIONSHIPS)
 - Capstone projects (`/projects`): profitability prediction dashboard, inventory
   health review, budget & cash runway review. Graded steps switch languages
   (Power Query → DAX → SQL → Python/R), then a Power BI Desktop lab checklist

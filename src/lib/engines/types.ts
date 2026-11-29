@@ -29,6 +29,7 @@ export interface CheckSpec {
   /** DAX: evaluate measures in a matrix, run a query, or read a calculated column. */
   dax?:
     | { mode: "measure"; measures: string[]; rows: string[]; slicers?: { column: string; values: (string | number | boolean)[] }[]; total?: boolean }
+    | { mode: "visual"; measures: string[]; rows: string[]; slicers?: { column: string; values: (string | number | boolean)[] }[] }
     | { mode: "query" }
     | { mode: "column"; column: string };
   /** Python/R: which table arrives as `dataset`, and the variable holding the answer. */
