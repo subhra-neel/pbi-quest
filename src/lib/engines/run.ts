@@ -8,9 +8,9 @@ import type { CheckSpec, GradeResult, Lang, ResultTable, RunOutput } from "./typ
 import { gradeOutputs, runDaxPure, runMPure, toCell } from "./pure";
 import { createDatabase, friendlySqlError, runSqlOn, type SqlStatic } from "./sql/core";
 import { TABLES } from "@/lib/data/model";
-import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rSetupCode, tableCsv } from "./r-scripts";
+import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rPackagesFor, rSetupCode, tableCsv } from "./r-scripts";
 
-export { tableCsv };
+export { rPackagesFor, tableCsv };
 
 export async function runCode(lang: Lang, code: string, spec: CheckSpec = {}): Promise<RunOutput> {
   const t0 = performance.now();
@@ -164,15 +164,43 @@ function pyCall(msg: object, timeoutMs: number): Promise<PyReply> {
   });
 }
 
-export async function warmUp(lang: Lang) {
+
+const rInstalled = new Set<string>();
+const rInstalling = new Map<string, Promise<boolean>>();
+
+async function ensureRPackages(webR: WebRInstance, pkgs: string[]): Promise<string | null> {
+  for (const pkg of pkgs) {
+    if (rInstalled.has(pkg)) continue;
+    let p = rInstalling.get(pkg);
+    if (!p) {
+      p = (async () => {
+        try {
+          await webR.installPackages([pkg], { quiet: true });
+        } catch {
+          /* checked below */
+        }
+        return webR.evalRBoolean(`requireNamespace("${pkg}", quietly = TRUE)`);
+      })();
+      rInstalling.set(pkg, p);
+    }
+    const ok = await p.catch(() => false);
+    rInstalling.delete(pkg);
+    if (!ok) return `Couldn't install the R package ${pkg} in your browser. Check your connection and run again.`;
+    rInstalled.add(pkg);
+  }
+  return null;
+}
+
+export async function warmUp(lang: Lang, code = "") {
   if (lang === "python" && !pyWarm) {
     const r = await pyCall({ type: "warmup" }, 120000);
     pyWarm = r.ok;
     return r.ok;
   }
   if (lang === "r") {
-    await getWebR();
-    return true;
+    const webR = await getWebR();
+    const pkgs = rPackagesFor(code);
+    return pkgs.length ? (await ensureRPackages(webR, pkgs)) === null : true;
   }
   if (lang === "sql") {
     await getSql();
@@ -181,9 +209,9 @@ export async function warmUp(lang: Lang) {
   return true;
 }
 
-export function isWarm(lang: Lang) {
+export function isWarm(lang: Lang, code = "") {
   if (lang === "python") return pyWarm;
-  if (lang === "r") return rReady;
+  if (lang === "r") return rReady && rPackagesFor(code).every((p) => rInstalled.has(p));
   return true;
 }
 
@@ -214,6 +242,7 @@ interface WebRInstance {
   FS: { writeFile(p: string, d: Uint8Array): Promise<void>; readFile(p: string): Promise<Uint8Array>; unlink(p: string): Promise<void> };
   Shelter: new () => Promise<WebRShelter>;
   evalRVoid(code: string): Promise<void>;
+  evalRBoolean(code: string): Promise<boolean>;
   installPackages(pkgs: string[], opts?: object): Promise<void>;
 }
 
@@ -251,6 +280,8 @@ async function getWebR(): Promise<WebRInstance> {
 
 async function runR(code: string, spec: CheckSpec): Promise<RunOutput> {
   const webR = await getWebR();
+  const pkgProblem = await ensureRPackages(webR, rPackagesFor(code));
+  if (pkgProblem) return { ok: false, error: pkgProblem };
   const resultVar = spec.resultVar ?? "result";
   const ds = spec.dataset ?? "Sales";
   const setup = rSetupCode(ds, resultVar);

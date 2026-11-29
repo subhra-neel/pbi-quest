@@ -2,7 +2,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { ExerciseWithId } from "@/content/types";
 import type { Lang, RunOutput } from "@/lib/engines/types";
-import { gradeCode, isWarm, runCode, warmUp } from "@/lib/engines/run";
+import { gradeCode, isWarm, rPackagesFor, runCode, warmUp } from "@/lib/engines/run";
+import { reportGrade } from "@/lib/report";
 import { CodeBlock, CodeEditor } from "./code-editor";
 import { Markdown, inline } from "./markdown";
 import { MatrixTable, RunResult } from "./result-view";
@@ -314,16 +315,16 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
   const [fails, setFails] = useState(0);
   const [target, setTarget] = useState<RunOutput | null>(null);
   const [showTarget, setShowTarget] = useState(false);
-  const [warming, setWarming] = useState(() => !isWarm(lang));
+  const [warming, setWarming] = useState(() => !isWarm(lang, c?.solution));
   const [revealed, setRevealed] = useState(false);
 
   useEffect(() => {
-    if (!isWarm(lang)) {
-      warmUp(lang)
+    if (!isWarm(lang, c?.solution)) {
+      warmUp(lang, c?.solution)
         .catch(() => {})
         .finally(() => setWarming(false));
     }
-  }, [lang]);
+  }, [lang, c?.solution]);
 
   const run = async () => {
     if (!c || busy) return;
@@ -347,6 +348,7 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
             setBusy(true);
             const g = await gradeCode(lang, src, c.solution, c.check);
             setBusy(false);
+            reportGrade(c.id, g, c.check);
             if (g.user) setOut(g.user);
             if (!g.pass) setFails((f) => f + 1);
             return {
@@ -408,7 +410,13 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
               </button>
             </div>
           </div>
-          {warming && <p className="text-xs text-muted">Starting the {engineName(lang)} engine in your browser — the first run takes a little longer.</p>}
+          {warming && (
+            <p className="text-xs text-muted">
+              {lang === "r" && rPackagesFor(c.solution).length
+                ? `Installing ${rPackagesFor(c.solution).join(", ")} into R in your browser. The first time takes up to a minute; after that it's instant.`
+                : `Starting the ${engineName(lang)} engine in your browser — the first run takes a little longer.`}
+            </p>
+          )}
           {hintsShown > 0 && (
             <ul className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-4 py-3 text-[14px]">
               {c.hints.slice(0, hintsShown).map((h, i) => (

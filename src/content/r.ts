@@ -1,6 +1,7 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
 import { rBusinessUnits } from "./r-business";
 import { rVisualUnits } from "./r-visuals";
+import { rGgplotUnits } from "./r-ggplot";
 
 export const r = buildCourse(
   {
@@ -249,5 +250,6 @@ export const r = buildCourse(
     ]),
     ...rBusinessUnits,
     ...rVisualUnits,
+    ...rGgplotUnits,
   ],
 );

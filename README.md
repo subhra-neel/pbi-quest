@@ -37,7 +37,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 108 lessons across 43 units — including business-metrics units in every
+- 110 lessons across 44 units — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
@@ -47,7 +47,13 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 - "Crisp, clean visuals" units for Python (matplotlib) and R (base graphics):
   declutter, sort, grey-plus-accent colour, direct labels, number formats,
   reference lines, annotations and small multiples. Chart exercises are graded
-  by inspecting the finished chart (`chartCheck` in a lesson's check spec)
+  by inspecting the finished chart (`chartCheck` in a lesson's check spec).
+  R also has a ggplot2 unit; ggplot2 is installed into webR the first time it's needed
+- `/selftest` runs every exercise's reference answer (must pass) and starter
+  (must fail) through the real in-browser engines. Problems found there, and
+  lesson-side failures during normal use (reference fails, chart checker
+  crashes, engine or package won't load), are written to the Supabase table
+  `pbi_lesson_issues` (insert-only for the app; read it in the dashboard)
 - XP, daily goal, streaks with freezes, hearts (optional), achievements,
   activity heatmap; missed exercises come back at the end of a lesson
 - Practice: mixed review, fix past mistakes, hands-on drills, per language

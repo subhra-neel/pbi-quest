@@ -1,6 +1,11 @@
 /** R snippets shared by the browser runner and the test harness, so both behave identically. */
 import { TABLES } from "@/lib/data/model";
 
+/** R packages a piece of code needs beyond base R (installed into webR on first use). */
+export function rPackagesFor(code: string): string[] {
+  return /library\(\s*ggplot2\s*\)|\bggplot\s*\(|\bscales::/.test(code) ? ["ggplot2"] : [];
+}
+
 export function rLoadCode(): string {
   const loads = TABLES.map((t) => {
     const dates = t.columns.filter((c) => c.type === "date").map((c) => `"${c.name}"`).join(",");
@@ -15,7 +20,49 @@ export function rLoadCode(): string {
   df
 }
 .pbi_tables <- list()
-.pbi_expect <- function(ok, msg) if (!isTRUE(all(ok))) stop(msg, call. = FALSE)
+.pbi_expect <- function(ok, msg) {
+  if (!isTRUE(all(ok))) stop(structure(class = c("pbi_check", "error", "condition"), list(message = msg, call = NULL)))
+  invisible(TRUE)
+}
+# ggplot2 inspection helpers for chart checks. They work with ggplot2 3.x (S3 lists) and 4.x (S7 objects).
+.gg_is <- function(p) inherits(p, "ggplot") || inherits(p, "ggplot2::ggplot")
+.gg_part <- function(p, s) {
+  v <- tryCatch(eval(call("@", p, as.name(s))), error = function(e) NULL)
+  if (is.null(v)) v <- tryCatch(p[[s]], error = function(e) NULL)
+  v
+}
+.gg_geoms <- function(p) vapply(.gg_part(p, "layers"), function(l) class(l$geom)[1], "")
+.gg_layer_data <- function(p, geoms) {
+  i <- which(.gg_geoms(p) %in% geoms)[1]
+  if (is.na(i)) NULL else ggplot2::layer_data(p, i)
+}
+.gg_all_layer_data <- function(p, geoms) lapply(which(.gg_geoms(p) %in% geoms), function(i) ggplot2::layer_data(p, i))
+.gg_horizontal <- function(d) isTRUE(d$flipped_aes[1])
+.gg_size <- function(d) if (.gg_horizontal(d)) abs(d$xmax - d$xmin) else abs(d$ymax - d$ymin)
+.gg_signed <- function(d) if (.gg_horizontal(d)) d$xmin + d$xmax else d$ymin + d$ymax
+.gg_sorted <- function(d) {
+  v <- .gg_size(d)[order(if (.gg_horizontal(d)) d$y else d$x)]
+  !is.unsorted(v) || !is.unsorted(base::rev(v))
+}
+.gg_title <- function(p) {
+  l <- tryCatch(ggplot2::get_labs(p), error = function(e) .gg_part(p, "labels"))
+  t <- l[["title"]]
+  if (is.null(t)) "" else paste(as.character(t), collapse = " ")
+}
+.gg_has_theme <- function(p) length(.gg_part(p, "theme")) > 0
+.gg_blank <- function(p, els) {
+  th <- .gg_part(p, "theme")
+  any(vapply(els, function(e) any(grepl("element_blank", class(tryCatch(th[[e]], error = function(err) NULL)))), TRUE))
+}
+.gg_zero_line <- function(p) {
+  ds <- .gg_all_layer_data(p, c("GeomVline", "GeomHline"))
+  any(vapply(ds, function(d) any(abs(c(d$xintercept, d$yintercept)) < 1e-9), TRUE))
+}
+.gg_custom_labels <- function(p, aes) {
+  sc <- tryCatch(.gg_part(p, "scales")$get_scales(aes), error = function(e) NULL)
+  !is.null(sc) && !inherits(sc$labels, "waiver")
+}
+.gg_greyish <- function(x) { m <- col2rgb(x) / 255; apply(m, 2, function(v) max(v) - min(v) < 0.12) }
 ${loads.join("\n")}
 `;
 }
@@ -38,7 +85,8 @@ export function rCheckCode(check: string): string {
 .pbi_chk <- tryCatch({
 ${check}
   ""
-}, error = function(e) conditionMessage(e))
+}, pbi_check = function(e) conditionMessage(e),
+   error = function(e) paste0("The checker couldn't read your chart (", conditionMessage(e), ")."))
 writeLines(.pbi_chk, "/tmp/__chk.txt")
 invisible(NULL)
 `;

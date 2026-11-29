@@ -112,6 +112,14 @@ export default function ProfilePage() {
         <Toggle label="Unlock all lessons" detail="Jump to any lesson, for topics you already know." checked={p.settings.unlockAll} onChange={(v) => set("unlockAll", v)} />
       </section>
 
+      <section className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-5">
+        <h2 className="text-lg font-bold">Lesson self-test</h2>
+        <p className="text-sm text-muted">Check that every hands-on exercise works in this browser. Any problems are reported automatically.</p>
+        <Link href="/selftest" className="self-start rounded-lg border-2 border-line px-3 py-1.5 text-sm font-semibold hover:border-line-strong">
+          Open the self-test
+        </Link>
+      </section>
+
       <section className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">
         <h2 className="text-lg font-bold">Account &amp; data</h2>
         {enabled ? (
