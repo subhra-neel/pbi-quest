@@ -1,7 +1,7 @@
 import { expect, test } from "vitest";
 import { execFileSync } from "node:child_process";
 import { existsSync, writeFileSync } from "node:fs";
-import { r } from "@/content/r";
+import { exercisesForLang } from "@/content";
 import { TABLES } from "@/lib/data/model";
 import { gradeOutputs } from "@/lib/engines/pure";
 import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rPackagesFor, rSetupCode, tableCsv } from "@/lib/engines/r-scripts";
@@ -11,7 +11,7 @@ import type { RunOutput } from "@/lib/engines/types";
 const RUNNER = "/tmp/claude-0/webrtest/runner.mjs";
 
 test.skipIf(!existsSync(RUNNER))("every R exercise runs and grades (webR)", () => {
-  const exs = r.units.flatMap((u) => u.lessons.flatMap((l) => l.exercises)).filter((e) => e.type === "code");
+  const exs = exercisesForLang("r").filter((e) => e.type === "code");
   const jobs = exs.flatMap((e) =>
     e.type === "code"
       ? [e.solution, e.starter].map((codeText) =>

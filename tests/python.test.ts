@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { execFileSync } from "node:child_process";
-import { python } from "@/content/python";
+import { exercisesForLang } from "@/content";
 import { TABLES } from "@/lib/data/model";
 import { gradeOutputs, toCell } from "@/lib/engines/pure";
 import type { RunOutput } from "@/lib/engines/types";
@@ -17,7 +17,7 @@ function csv(name: string) {
 
 test("every Python exercise runs and grades", () => {
   const tables = Object.fromEntries(TABLES.map((t) => [t.name, { csv: csv(t.name), dates: t.columns.filter((c) => c.type === "date").map((c) => c.name), bools: t.columns.filter((c) => c.type === "bool").map((c) => c.name) }]));
-  const exs = python.units.flatMap((u) => u.lessons.flatMap((l) => l.exercises)).filter((e) => e.type === "code");
+  const exs = exercisesForLang("python").filter((e) => e.type === "code");
   const jobs = exs.flatMap((e) => (e.type === "code" ? [{ code: e.solution, dataset: e.check.dataset ?? "Sales", check: e.check.chartCheck }, { code: e.starter, dataset: e.check.dataset ?? "Sales", check: e.check.chartCheck }] : []));
   const out = JSON.parse(execFileSync("python3", ["tests/py_harness.py"], { input: JSON.stringify({ tables, jobs }), maxBuffer: 64 << 20 }).toString());
   const toRun = (r: { ok: boolean; error?: string; check?: string | null; result?: { kind: string; columns?: string[]; rows?: unknown[][]; value?: unknown } | null }): RunOutput => {

@@ -1,7 +1,7 @@
 "use client";
 import { useRef, useState } from "react";
 import Link from "next/link";
-import { COURSES } from "@/content";
+import { COURSES, PROJECTS } from "@/content";
 import type { ExerciseWithId } from "@/content/types";
 import type { Lang } from "@/lib/engines/types";
 import { gradeCode } from "@/lib/engines/run";
@@ -14,9 +14,14 @@ type Row = { id: string; where: string; status: "waiting" | "running" | "ok" | "
 
 function exercisesFor(lang: Lang, unitId: string): { ex: CodeEx; where: string }[] {
   const course = COURSES.find((c) => c.lang === lang)!;
-  return course.units
+  const lessons = course.units
     .filter((u) => unitId === "all" || u.id === unitId)
     .flatMap((u) => u.lessons.flatMap((l) => l.exercises.filter((e): e is CodeEx => e.type === "code").map((ex) => ({ ex, where: `${u.title} · ${l.title}` }))));
+  const projects =
+    unitId === "all" || unitId === "projects"
+      ? PROJECTS.flatMap((p) => p.steps.filter((e): e is CodeEx => e.type === "code" && e.id.startsWith(lang + "-")).map((ex) => ({ ex, where: `Project · ${p.title}` })))
+      : [];
+  return [...lessons, ...projects];
 }
 
 /** Runs every lesson's reference solution (must pass) and starter (must fail) through the real in-browser engines. */
@@ -95,6 +100,7 @@ export default function SelfTest() {
                 {i + 1}. {u.title}
               </option>
             ))}
+            <option value="projects">Project steps</option>
           </select>
         </label>
         {running ? (
@@ -134,7 +140,7 @@ export default function SelfTest() {
                   {r.status === "ok" ? "Works" : r.status === "fail" ? "Problem" : r.status === "running" ? "Running…" : "Waiting"}
                 </span>
                 <span className="min-w-0 flex-1">
-                  <Link href={`/lesson/${r.id.replace(/-e\d+$/, "")}`} className="font-mono text-[12.5px] underline-offset-2 hover:underline">
+                  <Link href={/-s\d+$/.test(r.id) ? `/project/${r.id.split("-")[1]}` : `/lesson/${r.id.replace(/-e\d+$/, "")}`} className="font-mono text-[12.5px] underline-offset-2 hover:underline">
                     {r.id}
                   </Link>
                   <span className="text-muted"> · {r.where}</span>

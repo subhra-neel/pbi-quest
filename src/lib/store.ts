@@ -25,6 +25,8 @@ export interface Progress {
   codeSolved: number;
   /** Checkpoint exams per language: best and latest score (0–100). */
   exams: Record<string, ExamRecord>;
+  /** Power BI Desktop lab checklists: project id -> ticked item indexes. */
+  labs: Record<string, number[]>;
   updatedAt: number;
 }
 
@@ -55,6 +57,7 @@ export function emptyProgress(): Progress {
     drafts: {},
     codeSolved: 0,
     exams: {},
+    labs: {},
     updatedAt: 0,
   };
 }
@@ -281,6 +284,35 @@ export function completeExam(lang: string, correct: number, total: number, codeS
 }
 
 // ---------------------------------------------------------------------------
+// Spaced review
+// ---------------------------------------------------------------------------
+
+/** Days until a finished lesson is due again, by how many times it's been done or reviewed. */
+export const REVIEW_DAYS = [2, 7, 21, 60];
+const DAY_MS = 86_400_000;
+
+/** Course lessons whose review is due (oldest first). */
+export function dueLessons(p: Pick<Progress, "lessons">, now = Date.now()): string[] {
+  return Object.entries(p.lessons)
+    .filter(([id]) => /^(dax|m|sql|python|r)-u\d+-l\d+$/.test(id))
+    .filter(([, rec]) => now - rec.completedAt >= REVIEW_DAYS[Math.min(rec.times, REVIEW_DAYS.length) - 1] * DAY_MS)
+    .sort((a, b) => a[1].completedAt - b[1].completedAt)
+    .map(([id]) => id);
+}
+
+/** After a review session: push each lesson to its next interval. */
+export function markReviewed(lessonIds: string[]) {
+  update((p) => {
+    const lessons = { ...p.lessons };
+    for (const id of lessonIds) {
+      const rec = lessons[id];
+      if (rec) lessons[id] = { ...rec, completedAt: Date.now(), times: rec.times + 1 };
+    }
+    return { ...p, lessons };
+  });
+}
+
+// ---------------------------------------------------------------------------
 // Achievements
 // ---------------------------------------------------------------------------
 
@@ -343,6 +375,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     codeSolved: Math.max(a.codeSolved, b.codeSolved),
     drafts: { ...a.drafts, ...b.drafts },
     exams: mergeExams(a.exams ?? {}, b.exams ?? {}),
+    labs: mergeLabs(a.labs ?? {}, b.labs ?? {}),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }
@@ -354,4 +387,19 @@ function mergeExams(a: Record<string, ExamRecord>, b: Record<string, ExamRecord>
     out[k] = !x ? v : { best: Math.max(x.best, v.best), last: x.at >= v.at ? x.last : v.last, attempts: Math.max(x.attempts, v.attempts), at: Math.max(x.at, v.at) };
   }
   return out;
+}
+
+function mergeLabs(a: Record<string, number[]>, b: Record<string, number[]>): Record<string, number[]> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) out[k] = [...new Set([...(out[k] ?? []), ...v])].sort((x, y) => x - y);
+  return out;
+}
+
+export function toggleLabItem(projectId: string, index: number) {
+  update((p) => {
+    const cur = new Set(p.labs?.[projectId] ?? []);
+    if (cur.has(index)) cur.delete(index);
+    else cur.add(index);
+    return { ...p, labs: { ...(p.labs ?? {}), [projectId]: [...cur].sort((x, y) => x - y) } };
+  });
 }

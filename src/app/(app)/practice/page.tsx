@@ -2,14 +2,15 @@
 import Link from "next/link";
 import { COURSES } from "@/content";
 import { LangMark } from "@/components/lang-mark";
-import { IconHeart, IconPractice, IconTerminal, IconTrophy, IconX } from "@/components/icons";
-import { EXAM_PASS, useHydrated, useProgress } from "@/lib/store";
+import { IconFlame, IconHeart, IconPractice, IconTerminal, IconTrophy, IconX } from "@/components/icons";
+import { dueLessons, EXAM_PASS, useHydrated, useProgress } from "@/lib/store";
 
 export default function PracticePage() {
   const p = useProgress();
   const hydrated = useHydrated();
   const done = Object.keys(p.lessons).length;
   const mistakes = Object.keys(p.mistakes).length;
+  const due = hydrated ? dueLessons(p).length : 0;
   const card = "flex items-start gap-4 rounded-xl border border-line bg-surface p-5 hover:border-line-strong";
   return (
     <div className="flex flex-col gap-8">
@@ -25,7 +26,14 @@ export default function PracticePage() {
           </Link>
         </div>
       ) : (
-        <div className="grid gap-3 md:grid-cols-3">
+        <div className="grid gap-3 md:grid-cols-2">
+          <Link href="/review?mode=due" className={card}>
+            <IconFlame size={26} className={`mt-0.5 ${due ? "text-[#f08c00]" : "text-muted"}`} />
+            <div>
+              <div className="font-semibold">Due for review {due > 0 ? `(${due})` : ""}</div>
+              <div className="text-sm text-muted">Lessons come back 2, 7, 21 and 60 days after you finish them, right when you&rsquo;d start to forget.</div>
+            </div>
+          </Link>
           <Link href="/review?mode=mix" className={card}>
             <IconPractice size={26} className="mt-0.5 text-muted" />
             <div>

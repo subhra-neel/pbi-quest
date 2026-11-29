@@ -2,7 +2,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { IconBolt, IconBook, IconFlame, IconHeart, IconHome, IconModel, IconPractice, IconTerminal, IconUser } from "./icons";
+import { IconBolt, IconBook, IconFlame, IconHeart, IconHome, IconModel, IconPractice, IconProject, IconTerminal, IconUser } from "./icons";
 import { liveStreak, MAX_HEARTS, refillHearts, useHydrated, useProgress } from "@/lib/store";
 import { useAuth } from "@/lib/sync";
 import { LANGS, LANG_META } from "@/lib/langs";
@@ -11,6 +11,7 @@ import { LangMark } from "./lang-mark";
 const NAV = [
   { href: "/", label: "Learn", icon: IconHome },
   { href: "/practice", label: "Practice", icon: IconPractice },
+  { href: "/projects", label: "Projects", icon: IconProject },
   { href: "/playground", label: "Playground", icon: IconTerminal },
   { href: "/dataset", label: "Dataset", icon: IconModel },
   { href: "/guide/dax", label: "Handbook", icon: IconBook, match: "/guide" },
@@ -116,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
 
-      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface md:hidden" aria-label="Main">
+      <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface md:hidden" aria-label="Main">
         {NAV.filter((n) => n.href !== "/dataset").map(({ href, label, icon: Icon, match }) => (
           <Link
             key={href}

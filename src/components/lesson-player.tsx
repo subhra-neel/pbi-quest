@@ -20,6 +20,8 @@ export function LessonPlayer({
   practice = false,
   backHref,
   nextHref,
+  label,
+  onComplete,
 }: {
   lang: Lang;
   lessonId: string;
@@ -28,6 +30,10 @@ export function LessonPlayer({
   practice?: boolean;
   backHref: string;
   nextHref?: string;
+  /** Header label; defaults to the course language (or "Practice"). */
+  label?: string;
+  /** Called once when the session finishes (e.g. to reschedule reviewed lessons). */
+  onComplete?: () => void;
 }) {
   const progress = useProgress();
   const hydrated = useHydrated();
@@ -59,6 +65,7 @@ export function LessonPlayer({
   const goNext = useCallback(() => {
     if (pos + 1 >= queue.length) {
       setReward(completeLesson({ lessonId, mistakes, codeSolved: solved, practice }));
+      onComplete?.();
       return;
     }
     setPos(pos + 1);
@@ -66,7 +73,7 @@ export function LessonPlayer({
     setOutcome(null);
     setAttempt((a) => a + 1);
     window.scrollTo({ top: 0 });
-  }, [pos, queue.length, lessonId, mistakes, solved, practice]);
+  }, [pos, queue.length, lessonId, mistakes, solved, practice, onComplete]);
 
   const check = useCallback(async () => {
     if (!checkRef.current || phase !== "answering") return;
@@ -149,7 +156,7 @@ export function LessonPlayer({
 
       <main className={`mx-auto w-full flex-1 px-4 pb-48 pt-6 ${isCode ? "max-w-[1100px]" : "max-w-[720px]"}`}>
         <div className="mb-4 text-sm text-muted">
-          {practice ? "Practice" : LANG_META[lang].label} · {title}
+          {label ?? (practice ? "Practice" : LANG_META[lang].label)} · {title}
         </div>
         {outOfHearts ? (
           <OutOfHearts backHref={backHref} />

@@ -7,7 +7,7 @@ import { LangMark } from "@/components/lang-mark";
 import { CodeEditor } from "@/components/code-editor";
 import { MatrixTable } from "@/components/result-view";
 import { IconBolt, IconFlame, IconPractice } from "@/components/icons";
-import { liveStreak, today, update, useHydrated, useProgress } from "@/lib/store";
+import { dueLessons, liveStreak, today, update, useHydrated, useProgress } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
 import { runDaxPure } from "@/lib/engines/pure";
 
@@ -25,6 +25,7 @@ export default function Home() {
   const todayXp = p.activity[today()] ?? 0;
   const goal = p.settings.dailyGoal;
   const mistakes = Object.keys(p.mistakes).length;
+  const due = hydrated ? dueLessons(p).length : 0;
 
   return (
     <div className="flex flex-col gap-10">
@@ -71,6 +72,19 @@ export default function Home() {
         </section>
       )}
 
+      {!isNew && due > 0 && (
+        <Link href="/review?mode=due" className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4 hover:border-line-strong">
+          <IconFlame size={26} className="text-[#f08c00]" />
+          <div className="flex-1">
+            <div className="font-semibold">
+              {due} lesson{due === 1 ? "" : "s"} due for review
+            </div>
+            <div className="text-sm text-muted">A quick refresher on what you learned a while ago, so it sticks.</div>
+          </div>
+          <span className="text-sm font-semibold">Review</span>
+        </Link>
+      )}
+
       {!isNew && mistakes > 0 && (
         <Link href="/review?mode=mistakes" className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4 hover:border-line-strong">
           <IconPractice size={26} className="text-muted" />
@@ -114,7 +128,8 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-3">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <QuickLink href="/projects" title="Projects" text="Business cases solved end to end across languages, then rebuilt in Power BI Desktop." />
         <QuickLink href="/playground" title="Playground" text="Write any DAX, M, SQL, Python or R against the practice model." />
         <QuickLink href="/dataset" title="Dataset" text="Sales, stock, purchasing, budgets and cash — with downloads for Power BI Desktop." />
         <QuickLink href="/guide/dax" title="Handbook" text="Every concept and analogy from the courses, in one place." />

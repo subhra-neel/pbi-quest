@@ -67,6 +67,12 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   unit plus coding challenges, marked at the end with a per-unit breakdown,
   missed questions with explanations and links back to the lessons; best scores
   are saved with progress
+- Capstone projects (`/projects`): profitability prediction dashboard, inventory
+  health review, budget & cash runway review. Graded steps switch languages
+  (Power Query → DAX → SQL → Python/R), then a Power BI Desktop lab checklist
+  with target numbers that tests confirm against the DAX engine
+- Spaced review: finished lessons come back as "due for review" after 2, 7, 21
+  and 60 days; reviewing pushes them to the next interval
 - XP, daily goal, streaks with freezes, hearts (optional), achievements,
   activity heatmap; missed exercises come back at the end of a lesson
 - Practice: mixed review, fix past mistakes, hands-on drills, per language
