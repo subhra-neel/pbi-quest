@@ -7,6 +7,8 @@
  * and every run, which is what lets challenges be graded exactly.
  */
 
+import { buildPlanning } from "./planning";
+
 export type ColType = "int" | "number" | "text" | "date" | "bool";
 export type Cell = string | number | boolean | null;
 export type Row = Record<string, Cell>;
@@ -14,6 +16,8 @@ export type Row = Record<string, Cell>;
 export interface SourceTable {
   name: string;
   description: string;
+  /** "sales" = the original practice model; "planning" = inventory, finance and cash. */
+  area: "sales" | "planning";
   columns: { name: string; type: ColType }[];
   rows: Row[];
 }
@@ -162,9 +166,13 @@ const RAW_ORDERS: Row[] = [
   { Region: null, OrderRef: "SO-508", OrderDate: "2024-03-21", CustomerName: "jonas weber  ", Amount: "45", Status: "CANCELLED" },
 ];
 
+const SALES_ROWS = buildSales();
+const PLAN = buildPlanning(SALES_ROWS, PRODUCTS, CUSTOMERS);
+
 export const TABLES: SourceTable[] = [
   {
     name: "Sales",
+    area: "sales",
     description: "One row per order line (the fact table).",
     columns: [
       { name: "OrderID", type: "text" },
@@ -177,10 +185,11 @@ export const TABLES: SourceTable[] = [
       { name: "UnitPrice", type: "number" },
       { name: "Discount", type: "number" },
     ],
-    rows: buildSales(),
+    rows: SALES_ROWS,
   },
   {
     name: "Product",
+    area: "sales",
     description: "One row per product (a dimension).",
     columns: [
       { name: "ProductKey", type: "int" },
@@ -194,6 +203,7 @@ export const TABLES: SourceTable[] = [
   },
   {
     name: "Customer",
+    area: "sales",
     description: "One row per customer (a dimension).",
     columns: [
       { name: "CustomerKey", type: "int" },
@@ -206,6 +216,7 @@ export const TABLES: SourceTable[] = [
   },
   {
     name: "Date",
+    area: "sales",
     description: "A calendar table, one row per day for 2023 and 2024.",
     columns: [
       { name: "Date", type: "date" },
@@ -221,6 +232,7 @@ export const TABLES: SourceTable[] = [
   },
   {
     name: "Targets",
+    area: "sales",
     description: "Quarterly sales targets per category, in a wide layout.",
     columns: [
       { name: "Category", type: "text" },
@@ -234,6 +246,7 @@ export const TABLES: SourceTable[] = [
   },
   {
     name: "RawOrders",
+    area: "sales",
     description: "A messy export: stray spaces, mixed case, text amounts, gaps.",
     columns: [
       { name: "Region", type: "text" },
@@ -245,6 +258,119 @@ export const TABLES: SourceTable[] = [
     ],
     rows: RAW_ORDERS,
   },
+  {
+    name: "Inventory",
+    area: "planning",
+    description: "Month-end stock snapshot per product: opening + received − sold = closing.",
+    columns: [
+      { name: "SnapshotDate", type: "date" },
+      { name: "ProductKey", type: "int" },
+      { name: "OpeningUnits", type: "int" },
+      { name: "ReceivedUnits", type: "int" },
+      { name: "SoldUnits", type: "int" },
+      { name: "ClosingUnits", type: "int" },
+      { name: "DaysOutOfStock", type: "int" },
+      { name: "ReorderPoint", type: "int" },
+      { name: "UnitCost", type: "number" },
+    ],
+    rows: PLAN.inventory,
+  },
+  {
+    name: "PurchaseOrders",
+    area: "planning",
+    description: "Every supplier order. Blank ReceivedDate = still in transit; Expedited = same-day rush order at a 15% premium.",
+    columns: [
+      { name: "PONumber", type: "text" },
+      { name: "Supplier", type: "text" },
+      { name: "ProductKey", type: "int" },
+      { name: "OrderDate", type: "date" },
+      { name: "ExpectedDate", type: "date" },
+      { name: "ReceivedDate", type: "date" },
+      { name: "Units", type: "int" },
+      { name: "UnitCost", type: "number" },
+      { name: "Expedited", type: "bool" },
+      { name: "PaidDate", type: "date" },
+    ],
+    rows: PLAN.purchaseOrders,
+  },
+  {
+    name: "Forecast",
+    area: "planning",
+    description: "Demand forecast in units per product per month, for 2024.",
+    columns: [
+      { name: "MonthStart", type: "date" },
+      { name: "ProductKey", type: "int" },
+      { name: "ForecastUnits", type: "int" },
+    ],
+    rows: PLAN.forecast,
+  },
+  {
+    name: "Account",
+    area: "planning",
+    description: "The chart of expense accounts — a dimension shared by Expenses and Budget.",
+    columns: [
+      { name: "Account", type: "text" },
+      { name: "AccountGroup", type: "text" },
+      { name: "CostType", type: "text" },
+    ],
+    rows: PLAN.accounts,
+  },
+  {
+    name: "Expenses",
+    area: "planning",
+    description: "Operating expense transactions. Blank PaidDate = not yet paid at year end.",
+    columns: [
+      { name: "ExpenseID", type: "text" },
+      { name: "ExpenseDate", type: "date" },
+      { name: "Account", type: "text" },
+      { name: "Vendor", type: "text" },
+      { name: "Amount", type: "number" },
+      { name: "PaidDate", type: "date" },
+    ],
+    rows: PLAN.expenses,
+  },
+  {
+    name: "Budget",
+    area: "planning",
+    description: "Monthly expense budget per account, for 2023 and 2024.",
+    columns: [
+      { name: "MonthStart", type: "date" },
+      { name: "Account", type: "text" },
+      { name: "BudgetAmount", type: "number" },
+    ],
+    rows: PLAN.budget,
+  },
+  {
+    name: "Invoices",
+    area: "planning",
+    description: "One invoice per order line. Card = paid at purchase; Net 30 = corporate credit. Blank PaidDate = still owed.",
+    columns: [
+      { name: "InvoiceID", type: "text" },
+      { name: "OrderID", type: "text" },
+      { name: "CustomerKey", type: "int" },
+      { name: "InvoiceDate", type: "date" },
+      { name: "Terms", type: "text" },
+      { name: "DueDate", type: "date" },
+      { name: "Amount", type: "number" },
+      { name: "PaidDate", type: "date" },
+    ],
+    rows: PLAN.invoices,
+  },
+  {
+    name: "CashTransactions",
+    area: "planning",
+    description: "The bank ledger: + money in, − money out, classified as Operating, Investing or Financing.",
+    columns: [
+      { name: "TxnID", type: "text" },
+      { name: "TxnDate", type: "date" },
+      { name: "Type", type: "text" },
+      { name: "Activity", type: "text" },
+      { name: "Counterparty", type: "text" },
+      { name: "Amount", type: "number" },
+      { name: "Reference", type: "text" },
+    ],
+    rows: PLAN.cash,
+  },
 ];
 
 export const RELATIONSHIPS: Relationship[] = [
@@ -252,6 +378,22 @@ export const RELATIONSHIPS: Relationship[] = [
   { from: { table: "Sales", column: "CustomerKey" }, to: { table: "Customer", column: "CustomerKey" }, active: true },
   { from: { table: "Sales", column: "OrderDate" }, to: { table: "Date", column: "Date" }, active: true },
   { from: { table: "Sales", column: "ShipDate" }, to: { table: "Date", column: "Date" }, active: false },
+  { from: { table: "Inventory", column: "ProductKey" }, to: { table: "Product", column: "ProductKey" }, active: true },
+  { from: { table: "Inventory", column: "SnapshotDate" }, to: { table: "Date", column: "Date" }, active: true },
+  { from: { table: "PurchaseOrders", column: "ProductKey" }, to: { table: "Product", column: "ProductKey" }, active: true },
+  { from: { table: "PurchaseOrders", column: "OrderDate" }, to: { table: "Date", column: "Date" }, active: true },
+  { from: { table: "PurchaseOrders", column: "ReceivedDate" }, to: { table: "Date", column: "Date" }, active: false },
+  { from: { table: "Forecast", column: "ProductKey" }, to: { table: "Product", column: "ProductKey" }, active: true },
+  { from: { table: "Forecast", column: "MonthStart" }, to: { table: "Date", column: "Date" }, active: true },
+  { from: { table: "Expenses", column: "Account" }, to: { table: "Account", column: "Account" }, active: true },
+  { from: { table: "Expenses", column: "ExpenseDate" }, to: { table: "Date", column: "Date" }, active: true },
+  { from: { table: "Expenses", column: "PaidDate" }, to: { table: "Date", column: "Date" }, active: false },
+  { from: { table: "Budget", column: "Account" }, to: { table: "Account", column: "Account" }, active: true },
+  { from: { table: "Budget", column: "MonthStart" }, to: { table: "Date", column: "Date" }, active: true },
+  { from: { table: "Invoices", column: "CustomerKey" }, to: { table: "Customer", column: "CustomerKey" }, active: true },
+  { from: { table: "Invoices", column: "InvoiceDate" }, to: { table: "Date", column: "Date" }, active: true },
+  { from: { table: "Invoices", column: "PaidDate" }, to: { table: "Date", column: "Date" }, active: false },
+  { from: { table: "CashTransactions", column: "TxnDate" }, to: { table: "Date", column: "Date" }, active: true },
 ];
 
 export function getTable(name: string): SourceTable {

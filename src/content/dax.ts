@@ -1,5 +1,6 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
 import type { CheckSpec } from "@/lib/engines/types";
+import { daxBusinessUnits } from "./dax-business";
 
 const by = (measures: string[], rows: string[], extra: Partial<CheckSpec> & { slicers?: { column: string; values: (string | number | boolean)[] }[]; total?: boolean } = {}): CheckSpec => {
   const { slicers, total, ...rest } = extra;
@@ -804,5 +805,6 @@ export const dax = buildCourse(
         mcq("Which function does a Power BI table visual generate under the hood?", ["SUMMARIZE", "SUMMARIZECOLUMNS", "GROUPBY", "ADDCOLUMNS"], 1, "Use Performance Analyzer → Copy query to see it."),
       ]),
     ]),
+    ...daxBusinessUnits,
   ],
 );

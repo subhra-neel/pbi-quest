@@ -32,14 +32,17 @@ def cell(v):
     except Exception: pass
     return v if isinstance(v, (int, str)) else str(v)
 
+def meaningful_index(idx):
+    # Keep group keys and named indexes; drop plain row numbers (e.g. after sort_values).
+    return isinstance(idx, pd.MultiIndex) or idx.name is not None or not pd.api.types.is_integer_dtype(idx)
+
 def ser(obj):
     if isinstance(obj, pd.Series):
         name = obj.name if obj.name is not None else "value"
-        obj = obj.reset_index() if not isinstance(obj.index, pd.RangeIndex) else obj.to_frame(name=name)
+        obj = obj.reset_index() if meaningful_index(obj.index) else obj.to_frame(name=name).reset_index(drop=True)
     if isinstance(obj, pd.DataFrame):
         df = obj
-        if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
-            df = df.reset_index()
+        df = df.reset_index() if meaningful_index(df.index) else df.reset_index(drop=True)
         cols = [str(c) if not isinstance(c, tuple) else "_".join(str(x) for x in c if str(x)) for c in df.columns]
         return {"kind": "table", "columns": cols, "rows": [[cell(v) for v in r] for r in df.itertuples(index=False, name=None)]}
     return {"kind": "value", "value": cell(obj)}

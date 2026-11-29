@@ -116,7 +116,7 @@ export default function Home() {
 
       <section className="grid gap-3 sm:grid-cols-3">
         <QuickLink href="/playground" title="Playground" text="Write any DAX, M, SQL, Python or R against the practice model." />
-        <QuickLink href="/model" title="Data model" text="See the bike-shop tables and relationships every lesson uses." />
+        <QuickLink href="/dataset" title="Dataset" text="Sales, stock, purchasing, budgets and cash — with downloads for Power BI Desktop." />
         <QuickLink href="/guide/dax" title="Handbook" text="Every concept and analogy from the courses, in one place." />
       </section>
     </div>

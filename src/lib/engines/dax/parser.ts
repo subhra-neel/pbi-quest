@@ -156,6 +156,7 @@ const KEYWORDS = new Set(["var", "return", "define", "evaluate", "order", "by", 
 
 class Parser {
   i = 0;
+  inDefine = false;
   constructor(public toks: Token[], public src: string) {}
 
   peek(o = 0) {
@@ -187,6 +188,7 @@ class Parser {
     while (this.peek().t !== "eof") {
       if (this.isKw("define")) {
         this.next();
+        this.inDefine = true;
         continue;
       }
       if (this.isKw("evaluate")) {
@@ -227,7 +229,8 @@ class Parser {
     const startPos = this.peek().pos;
     let explicit: "measure" | "column" | "table" | "var" | null = null;
     for (const kw of ["measure", "column", "table", "var"] as const) {
-      if (this.isKw(kw) && !this.isOp("(", 1)) {
+      // Outside DEFINE these words can start an ordinary name ("Var %", "Table Count").
+      if (this.inDefine && this.isKw(kw) && !this.isOp("(", 1)) {
         this.next();
         explicit = kw;
         break;
@@ -250,25 +253,25 @@ class Parser {
       const expr = this.expr();
       return { kind: "measure", name: t.v, expr, source: this.src.slice(startPos, this.peek().pos).trim() };
     }
-    // A bare name, possibly several words ("Total Sales = ...").
-    const words: string[] = [];
-    while (this.peek().t === "ident" || this.peek().t === "num" || this.peek().t === "qtable") {
-      words.push(this.next().v);
+    // A bare name: everything up to the first "=" on the same line, so names
+    // like "Sell-Through %" or "Opex % of Revenue" work as in Power BI.
+    const nameStart = this.peek().pos;
+    let j = this.i;
+    while (j < this.toks.length && this.toks[j].t !== "eof" && !(this.toks[j].t === "op" && (this.toks[j].v === "=" || this.toks[j].v === ":="))) j++;
+    const rawName = this.src.slice(nameStart, this.toks[j]?.pos ?? this.src.length);
+    const firstWord = this.peek().t === "ident" || this.peek().t === "num" || this.peek().t === "qtable" ? this.peek().v : "";
+    if (!firstWord) {
+      throw new DaxError(`Expected a definition like "Total Sales = SUM(Sales[Quantity])", but found ${describe(this.peek())}.`);
     }
-    if (words.length === 0) {
-      throw new DaxError(
-        `Expected a definition like "Total Sales = SUM(Sales[Quantity])", but found ${describe(this.peek())}.`,
-      );
+    if (this.toks[j]?.t === "eof" || /[\n([\]{}"]/.test(rawName)) {
+      const shown = rawName.split("\n")[0].trim() || firstWord;
+      throw new DaxError(`"${shown}" needs an equals sign after it, e.g. "${shown} = SUM(Sales[Quantity])".`);
     }
-    if (!this.isOp("=") && !this.isOp(":=")) {
-      throw new DaxError(
-        `"${words.join(" ")}" needs an equals sign after it, e.g. "${words.join(" ")} = SUM(Sales[Quantity])".`,
-      );
-    }
+    this.i = j;
     this.defOp();
     const expr = this.expr();
     const source = this.src.slice(startPos, this.peek().pos).trim();
-    const name = words.join(" ");
+    const name = rawName.trim().replace(/\s+/g, " ");
     if (explicit === "table") return { kind: "table", name, expr, source };
     if (explicit === "var") return { kind: "var", name, expr, source };
     return { kind: "measure", name, expr, source };

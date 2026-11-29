@@ -9,6 +9,9 @@ import { MatrixTable, RunResult } from "./result-view";
 import { DataPreview } from "./data-preview";
 import { IconBulb, IconPlay } from "./icons";
 import { LANG_META } from "@/lib/langs";
+import { TABLES } from "@/lib/data/model";
+
+const TABLE_NAMES = TABLES.map((t) => t.name);
 
 export interface CheckOutcome {
   correct: boolean;
@@ -358,7 +361,7 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
   }, [src, c, lang, setCheck, revealed]);
 
   if (!c) return null;
-  const tablesMentioned = ["Sales", "Product", "Customer", "Date", "Targets", "RawOrders"].filter((t) => new RegExp(`\\b${t}\\b`).test(c.solution + c.prompt));
+  const tablesMentioned = TABLE_NAMES.filter((t) => new RegExp(`\\b${t}\\b`).test(c.solution + c.prompt));
   const isDaxMeasure = lang === "dax" && c.check.dax?.mode === "measure";
 
   return (

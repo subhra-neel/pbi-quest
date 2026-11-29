@@ -1,4 +1,5 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
+import { sqlBusinessUnits } from "./sql-business";
 
 export const sql = buildCourse(
   {
@@ -366,5 +367,6 @@ export const sql = buildCourse(
         fill("A star schema has ___ tables (numbers, keys) surrounded by ___ tables (descriptions).", "___ / ___", ["fact", "dimension"], "Facts hold events; dimensions describe them.", ["fact", "dimension", "bridge", "staging"]),
       ]),
     ]),
+    ...sqlBusinessUnits,
   ],
 );

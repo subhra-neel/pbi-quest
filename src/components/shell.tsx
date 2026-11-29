@@ -12,7 +12,7 @@ const NAV = [
   { href: "/", label: "Learn", icon: IconHome },
   { href: "/practice", label: "Practice", icon: IconPractice },
   { href: "/playground", label: "Playground", icon: IconTerminal },
-  { href: "/model", label: "Data model", icon: IconModel },
+  { href: "/dataset", label: "Dataset", icon: IconModel },
   { href: "/guide/dax", label: "Handbook", icon: IconBook, match: "/guide" },
   { href: "/profile", label: "Profile", icon: IconUser },
 ];
@@ -117,7 +117,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 border-t border-line bg-surface md:hidden" aria-label="Main">
-        {NAV.filter((n) => n.href !== "/model").map(({ href, label, icon: Icon, match }) => (
+        {NAV.filter((n) => n.href !== "/dataset").map(({ href, label, icon: Icon, match }) => (
           <Link
             key={href}
             href={href}

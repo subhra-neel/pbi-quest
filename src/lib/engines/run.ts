@@ -116,6 +116,7 @@ function tablesPayload() {
 let pyWorker: Worker | null = null;
 let pyMsg = 0;
 let pyWarm = false;
+let pyTablesSent = false;
 const pyPending = new Map<number, (v: PyReply) => void>();
 
 interface PyReply {
@@ -151,6 +152,7 @@ function pyCall(msg: object, timeoutMs: number): Promise<PyReply> {
       pyWorker?.terminate();
       pyWorker = null;
       pyWarm = false;
+      pyTablesSent = false;
       resolve({ id, ok: false, error: "Your code ran for too long and was stopped. Check for an endless loop." });
     }, timeoutMs);
     pyPending.set(id, (v) => {
@@ -186,8 +188,11 @@ export function isWarm(lang: Lang) {
 
 async function runPython(code: string, spec: CheckSpec): Promise<RunOutput> {
   const timeout = pyWarm ? 20000 : 120000;
-  const r = await pyCall({ type: "run", code, tables: tablesPayload(), dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result" }, timeout);
+  // The practice tables are sent once; the worker keeps them for later runs.
+  const tables = pyTablesSent ? undefined : tablesPayload();
+  const r = await pyCall({ type: "run", code, tables, dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result" }, timeout);
   if (r.ok) pyWarm = true;
+  if (pyWorker) pyTablesSent = true;
   if (!r.ok) return { ok: false, error: r.error, text: r.stdout };
   const out: RunOutput = { ok: true, text: r.stdout?.trimEnd() || undefined, image: r.image ?? undefined };
   if (r.result?.kind === "table") out.table = { columns: r.result.columns, rows: r.result.rows.map((row) => row.map(toCell)) };

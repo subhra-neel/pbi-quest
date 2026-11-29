@@ -14,12 +14,33 @@ run against a real model — in the browser, with no installs:
 | Python | pandas + matplotlib in Pyodide, in a Web Worker. Your data arrives as `dataset`, like a Run Python script step. |
 | R | webR (base R). Your data arrives as `dataset`, like a Run R script step. |
 
-Everything uses the same bike-shop star schema (Sales, Product, Customer, Date,
-plus Targets and a deliberately messy RawOrders table).
+Everything uses one dataset, **Pedal & Co** — two years of a fast-growing bike
+shop. The sales model (Sales, Product, Customer, Date, plus Targets and a messy
+RawOrders table) sits alongside a planning & finance model generated from the
+same sales so every number reconciles:
+
+| Table | Grain |
+| --- | --- |
+| Inventory | month-end stock snapshot per product (opening + received − sold = closing) |
+| PurchaseOrders | every supplier order, incl. late deliveries and expedited rush orders |
+| Forecast | 2024 demand forecast per product per month |
+| Expenses / Budget / Account | expense transactions, monthly budget per account, chart of accounts |
+| Invoices | one invoice per order line; card or Net 30 corporate terms |
+| CashTransactions | the bank ledger, classified Operating / Investing / Financing |
+
+The data has real stories to find (stock-outs after growth, dead stock, a late
+supplier, forecast bias, a blown marketing budget, a duplicate bill, a slow
+payer, and a cash squeeze in a profitable year). The **Dataset** page shows the
+models, a catalogue of business metrics linked to lessons, and downloads —
+an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
+`/data/<Table>.csv`) for practising in Power BI Desktop.
 
 ## Features
 
-- 84 lessons across 35 units: concept cards with analogies, multiple choice,
+- 103 lessons across 41 units — including business-metrics units in every
+  course (inventory turnover, days of cover, supplier on-time %, forecast
+  WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
+  conversion cycle) — with concept cards and analogies, multiple choice,
   fill-in-the-blank, arrange-the-code, matching, and graded coding challenges
 - Coding challenges are graded by running your code and a reference solution
   and comparing results, with hints, a target-result preview and "show solution"
@@ -60,6 +81,9 @@ runs when webR is installed at the path in `tests/r.test.ts` (skipped otherwise)
 src/content/          the curriculum, one file per language
 src/lib/engines/      dax/, m/, sql/, Python worker glue, R scripts, grading
 src/lib/data/model.ts the shared practice dataset (fixed seed)
+src/lib/data/planning.ts inventory, purchasing, forecast, finance and cash generator
+src/lib/data/export.ts CSV and .xlsx builders for the downloads (src/app/data/)
+src/content/metrics.ts business-metrics catalogue and data stories
 src/lib/store.ts      progress, XP, streaks, hearts, achievements
 src/lib/sync.tsx      Supabase sign-in and progress sync
 src/components/       lesson player, exercises, path, editor, result matrix

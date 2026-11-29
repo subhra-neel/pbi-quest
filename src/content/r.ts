@@ -1,4 +1,5 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
+import { rBusinessUnits } from "./r-business";
 
 export const r = buildCourse(
   {
@@ -245,5 +246,6 @@ export const r = buildCourse(
         mcq("When is an R/Python visual the right choice over a native Power BI visual?", ["Always", "For statistical charts native visuals can't draw (e.g. density, regression diagnostics)", "For simple bar charts", "For faster reports"], 1, "Native visuals are faster, interactive and cross-filter; script visuals are for specialised statistics."),
       ]),
     ]),
+    ...rBusinessUnits,
   ],
 );

@@ -16,6 +16,7 @@ const SAMPLES: Record<Lang, string> = {
   dax: `Total Sales = SUMX(Sales, Sales[Quantity] * Sales[UnitPrice])
 Sales PY = CALCULATE([Total Sales], SAMEPERIODLASTYEAR('Date'[Date]))
 YoY % = DIVIDE([Total Sales] - [Sales PY], [Sales PY])
+Stock Value = CALCULATE(SUMX(Inventory, Inventory[ClosingUnits] * Inventory[UnitCost]), LASTDATE('Date'[Date]))
 
 // Or write a query instead:
 // EVALUATE TOPN(5, VALUES(Product[Product]), [Total Sales])`,
@@ -46,9 +47,15 @@ result <- aggregate(Revenue ~ Category, data = m, FUN = sum)
 barplot(result$Revenue, names.arg = result$Category, main = "Revenue by category")`,
 };
 
-const GROUPABLE = TABLES.filter((t) => ["Product", "Customer", "Date", "Sales"].includes(t.name)).flatMap((t) =>
-  t.columns.filter((c) => c.type === "text" || c.name === "Year" || c.name === "MonthNum").map((c) => `${t.name}[${c.name}]`),
-);
+const GROUPABLE = [
+  ...TABLES.filter((t) => ["Product", "Customer", "Date", "Sales", "Account"].includes(t.name)).flatMap((t) =>
+    t.columns.filter((c) => (c.type === "text" && c.name !== "OrderID") || c.name === "Year" || c.name === "MonthNum").map((c) => `${t.name}[${c.name}]`),
+  ),
+  "PurchaseOrders[Supplier]",
+  "Invoices[Terms]",
+  "CashTransactions[Activity]",
+  "CashTransactions[Type]",
+];
 
 export default function Playground() {
   const [lang, setLang] = useState<Lang>("dax");

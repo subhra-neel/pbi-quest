@@ -175,6 +175,12 @@ const MAX_STEPS = 4_000_000;
 export class Evaluator {
   steps = 0;
   projCache = new WeakMap<Filter, Map<string, Set<string>>>();
+  rowsCache = new WeakMap<Filter[], Map<string, number[]>>();
+
+  /** Start a fresh step budget for one top-level evaluation (a visual cell, a query, a column). */
+  fresh() {
+    this.steps = 0;
+  }
 
   constructor(public model: Model) {}
 
@@ -260,6 +266,22 @@ export class Evaluator {
 
   /** Row indexes of a physical table that survive the filter context. */
   visibleRows(table: string, ctx: Ctx): number[] {
+    // The same filter context is often asked for the same table many times
+    // (e.g. MAX('Date'[Date]) inside FILTER), so remember the answer.
+    const key = table + "|" + ctx.userel.map((u) => `${u.fromTable}.${u.fromCol}`).join(",");
+    let bucket = this.rowsCache.get(ctx.filters);
+    const hit = bucket?.get(key);
+    if (hit) return hit;
+    const out = this.computeVisibleRows(table, ctx);
+    if (!bucket) {
+      bucket = new Map();
+      this.rowsCache.set(ctx.filters, bucket);
+    }
+    bucket.set(key, out);
+    return out;
+  }
+
+  computeVisibleRows(table: string, ctx: Ctx): number[] {
     const t = this.model.table(table);
     const exp = new Set(this.expandedCols(table, ctx));
     const active: { cols: string[]; set: Set<string> }[] = [];
@@ -1205,17 +1227,54 @@ export class Evaluator {
       }
       case "STARTOFMONTH":
       case "ENDOFMONTH":
+      case "STARTOFQUARTER":
+      case "ENDOFQUARTER":
       case "STARTOFYEAR":
       case "ENDOFYEAR": {
+        need(1, 2);
         const { lin, dates } = this.visibleDates(a[0], ctx);
         if (!dates.length) return this.dateTable(lin, []);
         const d = e.name.startsWith("START") ? dates[0] : dates[dates.length - 1];
-        let r: Date;
-        if (e.name === "STARTOFMONTH") r = utc(d.getUTCFullYear(), d.getUTCMonth(), 1);
-        else if (e.name === "ENDOFMONTH") r = utc(d.getUTCFullYear(), d.getUTCMonth() + 1, 0);
-        else if (e.name === "STARTOFYEAR") r = utc(d.getUTCFullYear(), 0, 1);
-        else r = utc(d.getUTCFullYear(), 11, 31);
-        return this.dateTable(lin, [r]);
+        return this.dateTable(lin, [periodEdge(d, e.name)]);
+      }
+      case "CLOSINGBALANCEMONTH":
+      case "CLOSINGBALANCEQUARTER":
+      case "CLOSINGBALANCEYEAR":
+      case "OPENINGBALANCEMONTH":
+      case "OPENINGBALANCEQUARTER":
+      case "OPENINGBALANCEYEAR": {
+        need(2, 3);
+        const { lin, dates } = this.visibleDates(a[1], ctx);
+        if (!dates.length) return null;
+        const grain = e.name.endsWith("MONTH") ? "MONTH" : e.name.endsWith("QUARTER") ? "QUARTER" : "YEAR";
+        const closing = e.name.startsWith("CLOSING");
+        // Closing: last day of the period. Opening: the day before the period starts.
+        const edge = closing ? periodEdge(dates[dates.length - 1], `ENDOF${grain}`) : new Date(periodEdge(dates[0], `STARTOF${grain}`).getTime() - 86400000);
+        const vars = new Map(ctx.vars);
+        vars.set("__balance_dates", this.dateTable(lin, [edge]));
+        return this.calculate(a[0], [{ k: "ident", name: "__balance_dates" }, ...a.slice(2)], { ...ctx, vars }, false);
+      }
+      case "LASTNONBLANK":
+      case "FIRSTNONBLANK":
+      case "LASTNONBLANKVALUE":
+      case "FIRSTNONBLANKVALUE": {
+        need(2);
+        const lin = this.colRefLineage(a[0]);
+        const vals = this.distinctColumn(lin, null, ctx);
+        const order = vals.rows.map((_, i) => i).sort((x, y) => compare(vals.rows[x][0], vals.rows[y][0]));
+        if (e.name.startsWith("LAST")) order.reverse();
+        for (const i of order) {
+          if (vals.rows[i][0] === null) continue;
+          const rowCtx: Ctx = { ...ctx, rows: [...ctx.rows, { table: vals, i }] };
+          if (e.name.endsWith("VALUE")) {
+            // The ...VALUE variants evaluate in the filter context of that value.
+            const v = this.calculate(a[1], [], rowCtx, false) as Scalar;
+            if (v !== null) return v;
+          } else if (this.evalScalar(a[1], rowCtx) !== null) {
+            return new DTable(vals.cols, [vals.rows[i]]);
+          }
+        }
+        return e.name.endsWith("VALUE") ? null : new DTable(vals.cols, []);
       }
 
       // --- logic
@@ -1598,6 +1657,7 @@ export class Evaluator {
     if (!m) throw new DaxError(`There is no measure named [${name}]. Define it like: ${name} = ...`);
     const vars = new Map<string, Value>();
     vars.set("__allselected", allSelected as unknown as Value);
+    this.fresh();
     const v = this.eval(m.expr, { filters, rows: [], vars, userel: [] });
     return this.toScalar(v);
   }
@@ -1876,6 +1936,7 @@ export function loadProgram(code: string): DaxRun {
   }
   for (const d of defs) {
     if (d.kind === "column") {
+      ev.fresh();
       const t = model.table(d.table);
       if (t.colIndex.has(d.name.toLowerCase())) throw new DaxError(`Table '${t.name}' already has a column named [${d.name}].`);
       const dt = ev.physicalTable(t.key, ev.emptyCtx(), t.rows.map((_, i) => i));
@@ -1971,6 +2032,7 @@ export function runQueries(run: DaxRun): QueryResult[] {
   const vars = new Map<string, Value>();
   for (const d of run.definitions) if (d.kind === "var") vars.set(d.name.toLowerCase(), ev.eval(d.expr, { ...ev.emptyCtx(), vars }));
   return program.queries.map((q) => {
+    ev.fresh();
     let t = ev.evalTable(q.expr, { ...ev.emptyCtx(), vars });
     if (q.orderBy.length) t = ev.sortTable(t, q.orderBy, { ...ev.emptyCtx(), vars });
     const names = t.cols.map((c) => (c.lineage ? `${displayTable(run.model, c.lineage)}[${c.name}]` : `[${c.name}]`));
@@ -1999,4 +2061,25 @@ export function functionsInProgram(code: string): Set<string> {
   for (const d of p.definitions) functionsUsed(d.expr, s);
   for (const q of p.queries) functionsUsed(q.expr, s);
   return s;
+}
+
+/** First or last day of the month / quarter / year containing d. */
+function periodEdge(d: Date, kind: string): Date {
+  const y = d.getUTCFullYear();
+  const m = d.getUTCMonth();
+  const q = Math.floor(m / 3) * 3;
+  switch (kind) {
+    case "STARTOFMONTH":
+      return utc(y, m, 1);
+    case "ENDOFMONTH":
+      return utc(y, m + 1, 0);
+    case "STARTOFQUARTER":
+      return utc(y, q, 1);
+    case "ENDOFQUARTER":
+      return utc(y, q + 3, 0);
+    case "STARTOFYEAR":
+      return utc(y, 0, 1);
+    default:
+      return utc(y, 11, 31);
+  }
 }

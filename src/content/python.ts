@@ -1,4 +1,5 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
+import { pythonBusinessUnits } from "./python-business";
 
 export const python = buildCourse(
   {
@@ -275,5 +276,6 @@ export const python = buildCourse(
         mcq("Which is a real limitation of Python visuals in the Power BI service?", ["They can't use pandas", "They need a supported runtime/packages and have time and size limits", "They only show text", "They can't be filtered"], 1, "The service runs a fixed set of packages with timeouts; heavy scripts belong in Power Query or upstream."),
       ]),
     ]),
+    ...pythonBusinessUnits,
   ],
 );

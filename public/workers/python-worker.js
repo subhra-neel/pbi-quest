@@ -6,6 +6,7 @@ const CANDIDATES = [
 ];
 
 let pyodideReady = null;
+let cachedTablesJson = null;
 
 async function boot() {
   let lastErr;
@@ -60,14 +61,17 @@ def __pbi_cell(v):
         pass
     return str(v) if not isinstance(v, (int, str)) else v
 
+def __pbi_meaningful_index(idx):
+    # Keep group keys and named indexes; drop plain row numbers (e.g. after sort_values).
+    return isinstance(idx, pd.MultiIndex) or idx.name is not None or not pd.api.types.is_integer_dtype(idx)
+
 def __pbi_serialize(obj):
     if isinstance(obj, pd.Series):
         name = obj.name if obj.name is not None else "value"
-        obj = obj.reset_index() if not isinstance(obj.index, pd.RangeIndex) else obj.to_frame(name=name)
+        obj = obj.reset_index() if __pbi_meaningful_index(obj.index) else obj.to_frame(name=name).reset_index(drop=True)
     if isinstance(obj, pd.DataFrame):
         df = obj
-        if not isinstance(df.index, pd.RangeIndex) or df.index.name is not None:
-            df = df.reset_index()
+        df = df.reset_index() if __pbi_meaningful_index(df.index) else df.reset_index(drop=True)
         cols = [str(c) if not isinstance(c, tuple) else "_".join(str(x) for x in c if str(x)) for c in df.columns]
         rows = [[__pbi_cell(v) for v in r] for r in df.itertuples(index=False, name=None)]
         return {"kind": "table", "columns": cols, "rows": rows[:5000]}
@@ -83,6 +87,8 @@ def __pbi_serialize(obj):
 
 self.onmessage = async (ev) => {
   const { id, type, code, tables, dataset, resultVar } = ev.data;
+  // Cache the practice tables as soon as they arrive, before anything can fail.
+  if (tables) cachedTablesJson = JSON.stringify(tables);
   try {
     if (!pyodideReady) pyodideReady = boot();
     const py = await pyodideReady;
@@ -93,7 +99,7 @@ self.onmessage = async (ev) => {
     let stdout = "";
     py.setStdout({ batched: (s) => (stdout += s + "\n") });
     py.setStderr({ batched: (s) => (stdout += s + "\n") });
-    py.globals.set("__pbi_tables_json", JSON.stringify(tables));
+    py.globals.set("__pbi_tables_json", cachedTablesJson);
     await py.runPythonAsync(`
 plt.close("all")
 __pbi_t = __pbi_load(__pbi_tables_json)
