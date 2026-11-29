@@ -8,7 +8,7 @@ import type { CheckSpec, GradeResult, Lang, ResultTable, RunOutput } from "./typ
 import { gradeOutputs, runDaxPure, runMPure, toCell } from "./pure";
 import { createDatabase, friendlySqlError, runSqlOn, type SqlStatic } from "./sql/core";
 import { TABLES } from "@/lib/data/model";
-import { parseCsv, rCell, rFinishCode, rLoadCode, rSetupCode, tableCsv } from "./r-scripts";
+import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rSetupCode, tableCsv } from "./r-scripts";
 
 export { tableCsv };
 
@@ -126,6 +126,7 @@ interface PyReply {
   stdout?: string;
   result?: { kind: "table"; columns: string[]; rows: unknown[][] } | { kind: "value"; value: unknown } | null;
   image?: string | null;
+  check?: string | null;
 }
 
 function getPyWorker() {
@@ -190,11 +191,11 @@ async function runPython(code: string, spec: CheckSpec): Promise<RunOutput> {
   const timeout = pyWarm ? 20000 : 120000;
   // The practice tables are sent once; the worker keeps them for later runs.
   const tables = pyTablesSent ? undefined : tablesPayload();
-  const r = await pyCall({ type: "run", code, tables, dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result" }, timeout);
+  const r = await pyCall({ type: "run", code, tables, dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result", check: spec.chartCheck ?? null }, timeout);
   if (r.ok) pyWarm = true;
   if (pyWorker) pyTablesSent = true;
   if (!r.ok) return { ok: false, error: r.error, text: r.stdout };
-  const out: RunOutput = { ok: true, text: r.stdout?.trimEnd() || undefined, image: r.image ?? undefined };
+  const out: RunOutput = { ok: true, text: r.stdout?.trimEnd() || undefined, image: r.image ?? undefined, checkError: r.check ?? undefined };
   if (r.result?.kind === "table") out.table = { columns: r.result.columns, rows: r.result.rows.map((row) => row.map(toCell)) };
   else if (r.result?.kind === "value") out.table = { columns: [spec.resultVar ?? "result"], rows: [[toCell(r.result.value as never)]] };
   return out;
@@ -259,7 +260,7 @@ async function runR(code: string, spec: CheckSpec): Promise<RunOutput> {
     await webR.evalRVoid(setup);
     let cap;
     try {
-      cap = await shelter.captureR(code, {
+      cap = await shelter.captureR(spec.chartCheck ? `${code}\n${rCheckCode(spec.chartCheck)}` : code, {
         withAutoprint: true,
         captureStreams: true,
         captureConditions: false,
@@ -295,7 +296,15 @@ async function runR(code: string, spec: CheckSpec): Promise<RunOutput> {
         /* no result variable */
       }
     }
-    return { ok: true, table, text: text || undefined, image };
+    let checkError: string | undefined;
+    if (spec.chartCheck) {
+      try {
+        checkError = new TextDecoder().decode(await webR.FS.readFile("/tmp/__chk.txt")).trim() || undefined;
+      } catch {
+        checkError = "The chart check didn't run. Make sure your code runs to the end.";
+      }
+    }
+    return { ok: true, table, text: text || undefined, image, checkError };
   } finally {
     await shelter.purge();
   }

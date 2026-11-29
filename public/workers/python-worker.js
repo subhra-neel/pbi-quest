@@ -76,6 +76,28 @@ def __pbi_serialize(obj):
         rows = [[__pbi_cell(v) for v in r] for r in df.itertuples(index=False, name=None)]
         return {"kind": "table", "columns": cols, "rows": rows[:5000]}
     return {"kind": "value", "value": __pbi_cell(obj) if not isinstance(obj, (list, dict, tuple)) else json.loads(json.dumps(obj, default=str))}
+
+from matplotlib.container import BarContainer
+import matplotlib.colors as mcolors
+
+def __pbi_chart_check(src, g):
+    # Runs a lesson's chart assertions against the figure the learner drew.
+    if not plt.get_fignums():
+        return "Draw a chart first: nothing was plotted."
+    fig = plt.gcf()
+    axes = list(fig.axes)
+    def bars(a):
+        return [p for c in a.containers if isinstance(c, BarContainer) for p in c]
+    def hexes(arts):
+        return [mcolors.to_hex(a.get_facecolor() if hasattr(a, "get_facecolor") else a.get_color()) for a in arts]
+    ns = {"plt": plt, "np": np, "pd": pd, "fig": fig, "axes": axes, "ax": axes[0] if axes else None, "g": g, "bars": bars, "hexes": hexes, "mcolors": mcolors}
+    try:
+        exec(src, ns)
+        return None
+    except AssertionError as e:
+        return str(e) or "The chart doesn't match the brief yet."
+    except Exception as e:
+        return "The checker couldn't read your chart (" + type(e).__name__ + ": " + str(e) + ")."
 `);
       return py;
     } catch (e) {
@@ -86,7 +108,7 @@ def __pbi_serialize(obj):
 }
 
 self.onmessage = async (ev) => {
-  const { id, type, code, tables, dataset, resultVar } = ev.data;
+  const { id, type, code, tables, dataset, resultVar, check } = ev.data;
   // Cache the practice tables as soon as they arrive, before anything can fail.
   if (tables) cachedTablesJson = JSON.stringify(tables);
   try {
@@ -100,6 +122,7 @@ self.onmessage = async (ev) => {
     py.setStdout({ batched: (s) => (stdout += s + "\n") });
     py.setStderr({ batched: (s) => (stdout += s + "\n") });
     py.globals.set("__pbi_tables_json", cachedTablesJson);
+    py.globals.set("__pbi_check_src", check || null);
     await py.runPythonAsync(`
 plt.close("all")
 __pbi_t = __pbi_load(__pbi_tables_json)
@@ -114,17 +137,19 @@ for __n in [${JSON.stringify(resultVar || "result")}]:
 `);
     await py.runPythonAsync(code);
     const out = await py.runPythonAsync(`
-__pbi_out = {"result": None, "image": None}
+__pbi_out = {"result": None, "image": None, "check": None}
+if __pbi_check_src:
+    __pbi_out["check"] = __pbi_chart_check(__pbi_check_src, globals())
 if ${JSON.stringify(resultVar || "result")} in globals():
     __pbi_out["result"] = __pbi_serialize(globals()[${JSON.stringify(resultVar || "result")}])
 if plt.get_fignums():
     __buf = io.BytesIO()
-    plt.gcf().savefig(__buf, format="png", dpi=90, bbox_inches="tight")
+    plt.gcf().savefig(__buf, format="png", dpi=144, bbox_inches="tight", facecolor="white")
     __pbi_out["image"] = "data:image/png;base64," + base64.b64encode(__buf.getvalue()).decode()
 json.dumps(__pbi_out)
 `);
     const parsed = JSON.parse(out);
-    self.postMessage({ id, ok: true, stdout, result: parsed.result, image: parsed.image });
+    self.postMessage({ id, ok: true, stdout, result: parsed.result, image: parsed.image, check: parsed.check });
   } catch (e) {
     let msg = String((e && e.message) || e);
     // Keep only the useful tail of a Python traceback.

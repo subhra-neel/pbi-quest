@@ -37,13 +37,17 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 103 lessons across 41 units — including business-metrics units in every
+- 108 lessons across 43 units — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
   fill-in-the-blank, arrange-the-code, matching, and graded coding challenges
 - Coding challenges are graded by running your code and a reference solution
   and comparing results, with hints, a target-result preview and "show solution"
+- "Crisp, clean visuals" units for Python (matplotlib) and R (base graphics):
+  declutter, sort, grey-plus-accent colour, direct labels, number formats,
+  reference lines, annotations and small multiples. Chart exercises are graded
+  by inspecting the finished chart (`chartCheck` in a lesson's check spec)
 - XP, daily goal, streaks with freezes, hearts (optional), achievements,
   activity heatmap; missed exercises come back at the end of a lesson
 - Practice: mixed review, fix past mistakes, hands-on drills, per language

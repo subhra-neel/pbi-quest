@@ -164,10 +164,11 @@ export function usageProblems(lang: string, code: string, spec: CheckSpec): stri
 
 export function gradeOutputs(lang: string, code: string, user: RunOutput, expected: RunOutput, spec: CheckSpec, referenceCode: string): GradeResult {
   if (!user.ok) return { pass: false, message: user.error ?? "Your code didn't run.", user, expected };
+  if (user.checkError) return { pass: false, message: user.checkError, user, expected };
   const problems = usageProblems(lang, code, spec);
   if (spec.runOnly) {
     if (problems.length) return { pass: false, message: problems[0], user, expected };
-    return { pass: true, message: "Ran successfully.", user, expected };
+    return { pass: true, message: spec.chartCheck ? "Your chart passes every check." : "Ran successfully.", user, expected };
   }
   if (!expected.ok) return { pass: false, message: "The reference solution failed to run (" + expected.error + "). This is a bug in the lesson.", user, expected };
   if (spec.output === "text") {

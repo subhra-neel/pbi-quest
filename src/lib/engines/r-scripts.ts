@@ -15,16 +15,32 @@ export function rLoadCode(): string {
   df
 }
 .pbi_tables <- list()
+.pbi_expect <- function(ok, msg) if (!isTRUE(all(ok))) stop(msg, call. = FALSE)
 ${loads.join("\n")}
 `;
 }
 
 export function rSetupCode(dataset: string, resultVar: string): string {
   return `
+# Start every run clean: no plot settings or variables left over from the last one.
+try(grDevices::graphics.off(), silent = TRUE)
+rm(list = ls(envir = globalenv()), envir = globalenv())
 for (.n in names(.pbi_tables)) assign(.n, .pbi_tables[[.n]], envir = globalenv())
 dataset <- .pbi_tables[["${dataset}"]]
 if (exists("${resultVar}", envir = globalenv(), inherits = FALSE)) rm("${resultVar}", envir = globalenv())
-unlink(c("/tmp/__out.csv", "/tmp/__out.txt"))
+unlink(c("/tmp/__out.csv", "/tmp/__out.txt", "/tmp/__chk.txt"))
+`;
+}
+
+/** Appended to the learner's code (same run, so the chart device is still open). Writes the first failure to /tmp/__chk.txt. */
+export function rCheckCode(check: string): string {
+  return `
+.pbi_chk <- tryCatch({
+${check}
+  ""
+}, error = function(e) conditionMessage(e))
+writeLines(.pbi_chk, "/tmp/__chk.txt")
+invisible(NULL)
 `;
 }
 

@@ -19,6 +19,8 @@ export interface RunOutput {
   text?: string;
   /** A chart from Python/R, as a data: URL. */
   image?: string;
+  /** Why the chart (or other post-run check) failed, if it did. */
+  checkError?: string;
   ms?: number;
 }
 
@@ -44,6 +46,12 @@ export interface CheckSpec {
   mustNotUse?: string[];
   /** Only check that it runs (open-ended exercises, charts). */
   runOnly?: boolean;
+  /**
+   * Python/R code run after the learner's code to inspect what they built
+   * (usually the chart). Python: plain asserts with fig, ax, axes, bars(ax), hexes(...), g.
+   * R: .pbi_expect(condition, "message") lines. The first failure is shown as feedback.
+   */
+  chartCheck?: string;
 }
 
 export interface GradeResult {

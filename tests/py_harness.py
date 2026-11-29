@@ -5,6 +5,12 @@ import matplotlib
 matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 
+# Use the exact chart checker the browser worker uses.
+_worker = open("public/workers/python-worker.js").read()
+_start = _worker.index("from matplotlib.container import BarContainer")
+exec(_worker[_start:_worker.index("`);", _start)], globals())
+chart_check = globals()["__pbi_chart_check"]
+
 payload = json.load(sys.stdin)
 tables_spec = payload["tables"]
 
@@ -57,7 +63,8 @@ for job in payload["jobs"]:
     try:
         exec(job["code"], g)
         r = ser(g["result"]) if "result" in g else None
-        results.append({"ok": True, "result": r, "plot": bool(plt.get_fignums())})
+        chk = chart_check(job["check"], g) if job.get("check") else None
+        results.append({"ok": True, "result": r, "plot": bool(plt.get_fignums()), "check": chk})
     except Exception as e:
         results.append({"ok": False, "error": f"{type(e).__name__}: {e}"})
 print(json.dumps(results))
