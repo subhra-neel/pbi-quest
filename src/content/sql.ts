@@ -1,5 +1,6 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
 import { sqlBusinessUnits } from "./sql-business";
+import { sqlAdvancedUnits } from "./sql-advanced";
 
 export const sql = buildCourse(
   {
@@ -368,5 +369,6 @@ export const sql = buildCourse(
       ]),
     ]),
     ...sqlBusinessUnits,
+    ...sqlAdvancedUnits,
   ],
 );

@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { Course } from "@/content/types";
 import { useHydrated, useProgress, type Progress } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
-import { IconCheck, IconLock, IconPlay, IconTable } from "./icons";
+import { IconCheck, IconLock, IconPlay, IconTable, IconTrophy } from "./icons";
 import { LangMark } from "./lang-mark";
 
 export function lessonStates(course: Course, p: Progress) {
@@ -47,10 +47,16 @@ export function PathView({ course }: { course: Course }) {
           <div className="text-muted">lessons done</div>
         </div>
       </div>
-      <p className="mb-8 max-w-[70ch] rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-muted">
+      <p className="mb-4 max-w-[70ch] rounded-lg border border-line bg-surface px-4 py-2.5 text-sm text-muted">
         <span className="font-semibold text-ink">Where this lives in Power BI: </span>
         {course.where}
       </p>
+      <Link href={`/exam/${course.lang}`} className="mb-8 flex max-w-[70ch] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 border-line bg-surface px-4 py-3 hover:border-line-strong">
+        <IconTrophy size={22} className="text-gold" />
+        <span className="font-semibold">Checkpoint exam</span>
+        <span className="min-w-0 flex-1 text-sm text-muted">20 minutes, every unit, shows what to revisit.</span>
+        {hydrated && p.exams?.[course.lang] && <span className="text-sm font-semibold tabular-nums">Best {p.exams[course.lang].best}%</span>}
+      </Link>
 
       <ol className="relative flex flex-col" aria-label={`${course.name} units`}>
         {course.units.map((u, ui) => {

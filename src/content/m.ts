@@ -1,5 +1,6 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
 import { mBusinessUnits } from "./m-business";
+import { mAdvancedUnits } from "./m-advanced";
 
 export const m = buildCourse(
   {
@@ -443,5 +444,6 @@ export const m = buildCourse(
       ]),
     ]),
     ...mBusinessUnits,
+    ...mAdvancedUnits,
   ],
 );

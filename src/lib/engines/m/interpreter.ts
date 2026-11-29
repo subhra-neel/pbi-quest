@@ -17,6 +17,21 @@ export class MError extends Error {
 // Values
 // --------------------------------------------------------------------------
 
+/** A cell whose value is an error (e.g. "n/a" changed to a number). Reading it raises the error, as in Power Query. */
+export class MErrorCell {
+  constructor(public message: string) {}
+}
+
+/** Run a per-cell computation; an M error becomes an error cell instead of failing the whole query. */
+function cellSafe(f: () => MValue): MValue {
+  try {
+    return f();
+  } catch (e) {
+    if (e instanceof MError) return new MErrorCell(e.message) as unknown as MValue;
+    throw e;
+  }
+}
+
 export class MRecord {
   constructor(public names: string[], public values: MValue[]) {}
   get(n: string, optional = false): MValue {
@@ -25,6 +40,8 @@ export class MRecord {
       if (optional) return null;
       throw new MError(`The field '${n}' of the record wasn't found. Available fields: ${this.names.join(", ")}.`);
     }
+    const v = this.values[i] as unknown;
+    if (v instanceof MErrorCell) throw new MError(v.message);
     return this.values[i];
   }
   has(n: string) {
@@ -902,10 +919,12 @@ function cmp(a: MValue, b: MValue): number {
 }
 
 const asNum = (v: MValue, what = "value"): number => {
+  if ((v as unknown) instanceof MErrorCell) throw new MError((v as unknown as MErrorCell).message);
   if (typeof v !== "number") throw new MError(`Expected a number for ${what}, got ${show(v)}.`);
   return v;
 };
 const asText = (v: MValue, what = "value"): string => {
+  if ((v as unknown) instanceof MErrorCell) throw new MError((v as unknown as MErrorCell).message);
   if (typeof v !== "string") throw new MError(`Expected text for ${what}, got ${show(v)}. Convert with Text.From() first.`);
   return v;
 };
@@ -1092,7 +1111,7 @@ const L: Lib = {
     const n = asText(name, "the new column name");
     if (tb.columns.includes(n)) throw new MError(`The field '${n}' already exists in the record.`);
     const fn = asFn(f, "Table.AddColumn");
-    return new MTable([...tb.columns, n], tb.rows.map((r, i) => [...r, convertType(call(fn, tb.record(i)), _type ?? null)]));
+    return new MTable([...tb.columns, n], tb.rows.map((r, i) => [...r, cellSafe(() => convertType(call(fn, tb.record(i)), _type ?? null))]));
   },
   "Table.RemoveColumns": (t, cols, missing) => {
     const tb = asTable(t, "Table.RemoveColumns");
@@ -1133,7 +1152,9 @@ const L: Lib = {
       const [col, type] = asList(s, "Table.TransformColumnTypes");
       const i = tb.colIndex(asText(col));
       rows = rows.map((r) => {
-        r[i] = convertType(r[i], type);
+        const cur = r[i];
+        // Changing the type of an empty text cell gives null, as in Power Query.
+        r[i] = (cur as unknown) instanceof MErrorCell ? cur : cur === "" && type instanceof MType && type.name.toLowerCase() !== "text" ? null : cellSafe(() => convertType(cur, type));
         return r;
       });
     }
@@ -1148,7 +1169,10 @@ const L: Lib = {
       const [col, f, type] = asList(s, "Table.TransformColumns");
       const i = tb.colIndex(asText(col));
       const fn = asFn(f, "Table.TransformColumns");
-      for (const r of rows) r[i] = convertType(call(fn, r[i]), type ?? null);
+      for (const r of rows) {
+        const cur = r[i];
+        r[i] = cellSafe(() => convertType(call(fn, cur), type ?? null));
+      }
     }
     return new MTable(tb.columns, rows);
   },
@@ -1473,9 +1497,28 @@ const L: Lib = {
     const tb = asTable(t, "Table.MatchesAnyRows");
     return tb.rows.some((_, i) => call(asFn(f, "Table.MatchesAnyRows"), tb.record(i)) === true);
   },
-  "Table.ReplaceErrorValues": (t) => t,
-  "Table.RemoveRowsWithErrors": (t) => t,
-  "Table.SelectRowsWithErrors": (t) => new MTable(asTable(t, "x").columns, []),
+  "Table.ReplaceErrorValues": (t, specs) => {
+    const tb = asTable(t, "Table.ReplaceErrorValues");
+    let list = asList(specs, "Table.ReplaceErrorValues");
+    if (list.length === 2 && typeof list[0] === "string") list = [list];
+    const rows = tb.rows.map((r) => [...r]);
+    for (const sp of list) {
+      const [col, value] = asList(sp, "Table.ReplaceErrorValues");
+      const i = tb.colIndex(asText(col));
+      for (const r of rows) if ((r[i] as unknown) instanceof MErrorCell) r[i] = value;
+    }
+    return new MTable(tb.columns, rows);
+  },
+  "Table.RemoveRowsWithErrors": (t, cols) => {
+    const tb = asTable(t, "Table.RemoveRowsWithErrors");
+    const idx = cols === undefined || cols === null ? tb.columns.map((_, i) => i) : asList(cols, "Table.RemoveRowsWithErrors").map((c) => tb.colIndex(asText(c)));
+    return new MTable(tb.columns, tb.rows.filter((r) => !idx.some((i) => (r[i] as unknown) instanceof MErrorCell)));
+  },
+  "Table.SelectRowsWithErrors": (t, cols) => {
+    const tb = asTable(t, "Table.SelectRowsWithErrors");
+    const idx = cols === undefined || cols === null ? tb.columns.map((_, i) => i) : asList(cols, "Table.SelectRowsWithErrors").map((c) => tb.colIndex(asText(c)));
+    return new MTable(tb.columns, tb.rows.filter((r) => idx.some((i) => (r[i] as unknown) instanceof MErrorCell)));
+  },
 
   // ---- List
   "List.Sum": (l) => aggregate("sum", asList(l, "List.Sum")),
@@ -1696,6 +1739,15 @@ const L: Lib = {
   "Logical.FromText": (v) => convertType(v, new MType("logical")),
 
   // ---- Date
+  "#table": (cols, rows) => {
+    const names = asList(cols, "#table").map((c) => asText(c, "a column name"));
+    const data = asList(rows, "#table").map((r) => {
+      const vals = asList(r, "#table");
+      if (vals.length !== names.length) throw new MError(`Each #table row needs ${names.length} values.`);
+      return vals;
+    });
+    return new MTable(names, data);
+  },
   "#date": (y, m, d) => new Date(Date.UTC(asNum(y), asNum(m) - 1, asNum(d))),
   "#datetime": (y, m, d) => new Date(Date.UTC(asNum(y), asNum(m) - 1, asNum(d))),
   "#duration": (d) => new MDuration(asNum(d)),

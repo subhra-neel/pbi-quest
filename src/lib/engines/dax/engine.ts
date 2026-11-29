@@ -30,6 +30,8 @@ export interface RowRef {
 }
 
 export class DTable {
+  /** Rows of this table are the groups of a visual or SUMMARIZECOLUMNS (for ISINSCOPE). */
+  scope?: boolean;
   constructor(
     public cols: ColInfo[],
     public rows: Scalar[][],
@@ -142,13 +144,16 @@ interface Filter {
   cols: string[]; // lineage ids
   tuples: Set<string>; // serialized tuples
   keep?: boolean;
+  /** Created by grouping in a visual or SUMMARIZECOLUMNS, so ISINSCOPE is true for its columns. */
+  scope?: boolean;
 }
 
 interface Ctx {
   filters: Filter[];
   rows: RowCtx[];
   vars: Map<string, Value>;
-  userel: { fromTable: string; fromCol: string; toTable: string; toCol: string }[];
+  /** USERELATIONSHIP overrides, and CROSSFILTER changes (dir set). */
+  userel: { fromTable: string; fromCol: string; toTable: string; toCol: string; dir?: "both" | "none" }[];
 }
 
 interface RowCtx {
@@ -201,7 +206,8 @@ export class Evaluator {
       const fromCol = r.from.column.toLowerCase();
       const toTable = r.to.table.toLowerCase();
       const toCol = r.to.column.toLowerCase();
-      const override = ctx.userel.find((u) => u.fromTable === from && u.toTable === toTable);
+      if (ctx.userel.some((u) => u.dir === "none" && u.fromTable === from && u.fromCol === fromCol && u.toTable === toTable && u.toCol === toCol)) continue;
+      const override = ctx.userel.find((u) => !u.dir && u.fromTable === from && u.toTable === toTable);
       const active = override ? override.fromCol === fromCol && override.toCol === toCol : r.active;
       if (active) out.push({ fromCol, toTable, toCol });
     }
@@ -268,7 +274,7 @@ export class Evaluator {
   visibleRows(table: string, ctx: Ctx): number[] {
     // The same filter context is often asked for the same table many times
     // (e.g. MAX('Date'[Date]) inside FILTER), so remember the answer.
-    const key = table + "|" + ctx.userel.map((u) => `${u.fromTable}.${u.fromCol}`).join(",");
+    const key = table + "|" + ctx.userel.map((u) => `${u.fromTable}.${u.fromCol}.${u.dir ?? ""}`).join(",");
     let bucket = this.rowsCache.get(ctx.filters);
     const hit = bucket?.get(key);
     if (hit) return hit;
@@ -299,7 +305,18 @@ export class Evaluator {
       }
       out.push(i);
     }
-    return out;
+    // CROSSFILTER(..., BOTH): the one side only keeps rows that still have visible rows on the many side.
+    let res = out;
+    for (const u of ctx.userel) {
+      if (u.dir !== "both" || u.toTable !== table) continue;
+      const many = this.model.table(u.fromTable);
+      const fci = many.colIndex.get(u.fromCol)!;
+      const sub: Ctx = { ...ctx, userel: ctx.userel.filter((x) => x !== u) };
+      const keys = new Set(this.visibleRows(u.fromTable, sub).map((i) => keyOf(many.rows[i][fci])));
+      const tci = t.colIndex.get(u.toCol)!;
+      res = res.filter((i) => keys.has(keyOf(t.rows[i][tci])));
+    }
+    return res;
   }
 
   physicalTable(table: string, ctx: Ctx, rowsIdx?: number[]): DTable {
@@ -370,7 +387,7 @@ export class Evaluator {
             cols.push(c.lineage);
           }
         });
-        if (cols.length) f = { cols, tuples: new Set([tupleKey(idx.map((i) => rc.table.rows[rc.i][i]))]) };
+        if (cols.length) f = { cols, tuples: new Set([tupleKey(idx.map((i) => rc.table.rows[rc.i][i]))]), scope: rc.table.scope };
       }
       if (f) {
         filters = this.removeCols(filters, new Set(f.cols));
@@ -407,7 +424,23 @@ export class Evaluator {
         userel.push({ fromTable: rel.from.table.toLowerCase(), fromCol: rel.from.column.toLowerCase(), toTable: rel.to.table.toLowerCase(), toCol: rel.to.column.toLowerCase() });
         continue;
       }
-      if (a.k === "call" && a.name === "CROSSFILTER") continue;
+      if (a.k === "call" && a.name === "CROSSFILTER") {
+        if (a.args.length !== 3) throw new DaxError("CROSSFILTER(column1, column2, direction) where direction is BOTH, NONE or ONEWAY.");
+        const [x, y] = a.args.slice(0, 2).map((e) => this.colRefLineage(e));
+        const [xt, xc] = splitLineage(x);
+        const [yt, yc] = splitLineage(y);
+        const rel = this.model.rels.find(
+          (r) =>
+            (r.from.table.toLowerCase() === xt && r.from.column.toLowerCase() === xc && r.to.table.toLowerCase() === yt && r.to.column.toLowerCase() === yc) ||
+            (r.from.table.toLowerCase() === yt && r.from.column.toLowerCase() === yc && r.to.table.toLowerCase() === xt && r.to.column.toLowerCase() === xc),
+        );
+        if (!rel) throw new DaxError("CROSSFILTER needs the two columns of a relationship, e.g. CROSSFILTER(Sales[CustomerKey], Customer[CustomerKey], BOTH).");
+        const d = a.args[2].k === "ident" ? a.args[2].name.toUpperCase() : "";
+        if (!["BOTH", "NONE", "ONEWAY", "ONEWAY_LEFTFILTERSRIGHT", "ONEWAY_RIGHTFILTERSLEFT"].includes(d)) throw new DaxError("CROSSFILTER's direction must be BOTH, NONE or ONEWAY.");
+        if (d === "BOTH" || d === "NONE")
+          userel.push({ fromTable: rel.from.table.toLowerCase(), fromCol: rel.from.column.toLowerCase(), toTable: rel.to.table.toLowerCase(), toCol: rel.to.column.toLowerCase(), dir: d === "BOTH" ? "both" : "none" });
+        continue;
+      }
       let keep = false;
       let inner = a;
       if (a.k === "call" && a.name === "KEEPFILTERS") {
@@ -523,14 +556,14 @@ export class Evaluator {
     return acc;
   }
 
-  allOfColumns(cols: string[], ctx: Ctx): DTable {
+  allOfColumns(cols: string[], ctx: Ctx, rowIdx?: number[]): DTable {
     void ctx;
     const [table] = splitLineage(cols[0]);
     const t = this.model.table(table);
     const idx = cols.map((c) => t.colIndex.get(splitLineage(c)[1])!);
     const seen = new Set<string>();
     const rows: Scalar[][] = [];
-    for (const r of t.rows) {
+    for (const r of rowIdx ? rowIdx.map((i) => t.rows[i]) : t.rows) {
       const vals = idx.map((i) => r[i]);
       const k = tupleKey(vals);
       if (!seen.has(k)) {
@@ -964,7 +997,12 @@ export class Evaluator {
         const outer = (ctx.vars.get("__allselected") as unknown as Filter[] | undefined) ?? [];
         const c2: Ctx = { ...ctx, filters: outer };
         if (a.length === 0) return null;
-        if (a[0].k === "col") return this.distinctColumn(this.colRefLineage(a[0]), null, c2);
+        if (a[0].k === "col") {
+          const lins = a.map((x) => this.colRefLineage(x));
+          if (lins.length === 1) return this.distinctColumn(lins[0], null, c2);
+          if (new Set(lins.map((l) => splitLineage(l)[0])).size > 1) throw new DaxError("ALLSELECTED with several columns needs them all from one table.");
+          return this.allOfColumns(lins, c2, this.visibleRows(splitLineage(lins[0])[0], c2));
+        }
         return this.physicalTable(this.tableName(a[0]), c2);
       }
       case "ISFILTERED": {
@@ -986,6 +1024,19 @@ export class Evaluator {
         const table = this.tableName(a[0]);
         return this.visibleRows(table, ctx).length !== this.model.table(table).rows.length;
       }
+      case "ISINSCOPE": {
+        need(1);
+        if (a[0].k !== "col") throw new DaxError("ISINSCOPE needs a column, e.g. ISINSCOPE(Product[Product]).");
+        const lin = this.colRefLineage(a[0]);
+        return ctx.filters.some((f) => f.scope && f.cols.includes(lin));
+      }
+      case "OFFSET":
+      case "INDEX":
+      case "WINDOW":
+        return this.windowFunction(e.name, a, ctx);
+      case "ORDERBY":
+      case "PARTITIONBY":
+        throw new DaxError(`${e.name} only works inside OFFSET, INDEX or WINDOW.`);
       case "HASONEVALUE": {
         need(1);
         return this.distinctColumn(this.colRefLineage(a[0]), null, ctx).rows.length === 1;
@@ -1542,6 +1593,94 @@ export class Evaluator {
     return e.v;
   }
 
+  /**
+   * OFFSET / INDEX / WINDOW. The relation's rows are sorted by ORDERBY (and split by PARTITIONBY);
+   * the "current" row is found from the current context's values of the relation's columns.
+   */
+  windowFunction(name: string, a: Expr[], ctx: Ctx): DTable {
+    const usage =
+      name === "OFFSET"
+        ? "OFFSET(delta, relation, ORDERBY(...), [PARTITIONBY(...)])"
+        : name === "INDEX"
+          ? "INDEX(position, relation, ORDERBY(...), [PARTITIONBY(...)])"
+          : "WINDOW(from, REL|ABS, to, REL|ABS, relation, ORDERBY(...), [PARTITIONBY(...)])";
+    const nPos = name === "WINDOW" ? 4 : 1;
+    if (a.length < nPos + 1) throw new DaxError(`Write it as ${usage}.`);
+    const rel = this.evalTable(a[nPos], ctx);
+    let orderBy: { expr: Expr; desc: boolean }[] = [];
+    let partition: string[] = [];
+    for (const x of a.slice(nPos + 1)) {
+      if (x.k === "call" && x.name === "ORDERBY") {
+        for (let i = 0; i < x.args.length; i++) {
+          const next = x.args[i + 1];
+          const isDir = next && next.k === "ident" && ["ASC", "DESC"].includes(next.name.toUpperCase());
+          orderBy.push({ expr: x.args[i], desc: isDir ? next.name.toUpperCase() === "DESC" : false });
+          if (isDir) i++;
+        }
+      } else if (x.k === "call" && x.name === "PARTITIONBY") partition = x.args.map((c) => this.colRefLineage(c));
+      else if (!(x.k === "ident" && x.name === "__blank_arg")) throw new DaxError(`After the relation, ${name} takes ORDERBY(...) and optionally PARTITIONBY(...).`);
+    }
+    if (!orderBy.length) orderBy = rel.cols.filter((c) => c.lineage).map((c) => ({ expr: { k: "col", table: splitLineage(c.lineage!)[0], col: splitLineage(c.lineage!)[1] } as Expr, desc: false }));
+    const empty = new DTable(rel.cols, [], rel.refs ? [] : undefined);
+    const keys = rel.rows.map((_, ri) => orderBy.map((o) => this.evalScalar(o.expr, { ...ctx, rows: [...ctx.rows, { table: rel, i: ri }] })));
+    const sorted = rel.rows
+      .map((_, i) => i)
+      .sort((x, y) => {
+        for (let k = 0; k < orderBy.length; k++) {
+          const c = compare(keys[x][k], keys[y][k]);
+          if (c !== 0) return orderBy[k].desc ? -c : c;
+        }
+        return 0;
+      });
+    // The current row: each relation column's value from the row context, or its single visible value.
+    const current = (lin: string): Scalar | undefined => {
+      const rv = this.rowContextValue(lin, ctx);
+      if (rv !== undefined) return rv;
+      const d = this.distinctColumn(lin, null, ctx);
+      return d.rows.length === 1 ? d.rows[0][0] : undefined;
+    };
+    const linCols = rel.cols.map((c, i) => [c.lineage, i] as const).filter(([l]) => l) as [string, number][];
+    const partCols = partition.map((l) => {
+      const i = rel.colIndexByLineage(l);
+      if (i < 0) throw new DaxError("PARTITIONBY columns must be columns of the relation.");
+      return i;
+    });
+    const want = linCols.map(([l]) => current(l));
+    const pick = (idx: number[]) => new DTable(rel.cols, idx.map((i) => rel.rows[i]), rel.refs ? idx.map((i) => rel.refs![i]) : undefined);
+    const curRow = want.every((v) => v !== undefined) ? sorted.find((i) => linCols.every(([, ci], k) => compare(rel.rows[i][ci], want[k]!) === 0)) : undefined;
+    // Partition: rows sharing the current row's partition values (or, for INDEX/WINDOW ABS without a current row, the only partition).
+    let part = sorted;
+    if (partCols.length) {
+      const pvals = curRow !== undefined ? partCols.map((ci) => rel.rows[curRow][ci]) : partition.map((l) => current(l));
+      if (pvals.some((v) => v === undefined)) return empty;
+      part = sorted.filter((i) => partCols.every((ci, k) => compare(rel.rows[i][ci], pvals[k]!) === 0));
+    }
+    const pos = curRow === undefined ? -1 : part.indexOf(curRow);
+    if (name === "OFFSET") {
+      const d = toNum(this.evalScalar(a[0], ctx)) ?? 0;
+      if (pos < 0) return empty;
+      const j = pos + d;
+      return j >= 0 && j < part.length ? pick([part[j]]) : empty;
+    }
+    if (name === "INDEX") {
+      const p = toNum(this.evalScalar(a[0], ctx)) ?? 0;
+      const j = p > 0 ? p - 1 : part.length + p;
+      return p !== 0 && j >= 0 && j < part.length ? pick([part[j]]) : empty;
+    }
+    const mode = (e: Expr) => (e.k === "ident" && e.name.toUpperCase() === "ABS" ? "ABS" : "REL");
+    const at = (v: Expr, m: Expr): number | null => {
+      const n = toNum(this.evalScalar(v, ctx)) ?? 0;
+      if (mode(m) === "ABS") return n > 0 ? n - 1 : part.length + n;
+      return pos < 0 ? null : pos + n;
+    };
+    const from = at(a[0], a[1]);
+    const to = at(a[2], a[3]);
+    if (from === null || to === null) return empty;
+    const lo = Math.max(0, from);
+    const hi = Math.min(part.length - 1, to);
+    return lo > hi ? empty : pick(part.slice(lo, hi + 1));
+  }
+
   isDesc(e: Expr): boolean {
     if (e.k === "ident") {
       const n = e.name.toUpperCase();
@@ -1636,6 +1775,7 @@ export class Evaluator {
     }
     const cols: ColInfo[] = order.map((l) => ({ name: displayCol(this.model, l), lineage: l }));
     const base = new DTable(cols, groupLins.length ? combos : [[]]);
+    base.scope = true;
     const rows: Scalar[][] = [];
     base.rows.forEach((vals, ri) => {
       const extra = ext.map(([, ex]) => this.calculate(ex, [], { ...fctx, rows: [{ table: base, i: ri }] }, false) as Scalar);
@@ -1996,7 +2136,7 @@ export function evaluateGrid(run: DaxRun, spec: GridSpec): Grid {
       return 0;
     });
     for (const g of sorted) {
-      const f: Filter = { cols: groupLins, tuples: new Set([tupleKey(g)]) };
+      const f: Filter = { cols: groupLins, tuples: new Set([tupleKey(g)]), scope: true };
       const vals = spec.measures.map((m) => ev.measureInContext(m, [...slicers, f], slicers));
       if (vals.every((v) => v === null)) continue;
       rows.push([...g, ...vals]);

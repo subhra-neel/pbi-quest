@@ -37,7 +37,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 110 lessons across 44 units — including business-metrics units in every
+- 129 lessons across 50 units (303 graded coding challenges) — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
@@ -54,6 +54,19 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   lesson-side failures during normal use (reference fails, chart checker
   crashes, engine or package won't load), are written to the Supabase table
   `pbi_lesson_issues` (insert-only for the app; read it in the dashboard)
+- Advanced units: DAX data modeling (star schema, filter direction, CROSSFILTER,
+  role-playing dates) and advanced patterns (ISINSCOPE, new vs returning
+  customers, Pareto/ABC, OFFSET/WINDOW/INDEX with PARTITIONBY, debugging drills,
+  calculation groups, field parameters, RLS, performance); advanced Power Query
+  (error cells, try/otherwise, List.Accumulate/Generate, dynamic columns,
+  combine-files, folding, parameters); advanced SQL (window frames, NTILE, date
+  spines, purchase gaps, pivots, latest-per-group); predictive analytics in
+  Python and R (trend forecasts with a hold-out test, regression R², z-score
+  anomalies, RFM segments)
+- Checkpoint exams (`/exam/<lang>`): 20-minute timed test, one question per
+  unit plus coding challenges, marked at the end with a per-unit breakdown,
+  missed questions with explanations and links back to the lessons; best scores
+  are saved with progress
 - XP, daily goal, streaks with freezes, hearts (optional), achievements,
   activity heatmap; missed exercises come back at the end of a lesson
 - Practice: mixed review, fix past mistakes, hands-on drills, per language

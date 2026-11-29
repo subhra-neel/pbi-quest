@@ -2,8 +2,8 @@
 import Link from "next/link";
 import { COURSES } from "@/content";
 import { LangMark } from "@/components/lang-mark";
-import { IconHeart, IconPractice, IconTerminal, IconX } from "@/components/icons";
-import { useHydrated, useProgress } from "@/lib/store";
+import { IconHeart, IconPractice, IconTerminal, IconTrophy, IconX } from "@/components/icons";
+import { EXAM_PASS, useHydrated, useProgress } from "@/lib/store";
 
 export default function PracticePage() {
   const p = useProgress();
@@ -64,6 +64,26 @@ export default function PracticePage() {
                 <LangMark lang={c.lang} size={30} />
                 <span className="font-medium">{c.short === "M" ? "M" : c.name}</span>
               </div>
+            );
+          })}
+        </div>
+      </section>
+      <section>
+        <h2 className="mb-1 text-xl font-bold">Checkpoint exams</h2>
+        <p className="mb-3 max-w-[60ch] text-sm text-muted">A timed test across a whole course, marked at the end, with the units to revisit. Pass mark {EXAM_PASS}%.</p>
+        <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+          {COURSES.map((c) => {
+            const rec = hydrated ? p.exams?.[c.lang] : undefined;
+            return (
+              <Link key={c.lang} href={`/exam/${c.lang}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-line-strong">
+                <LangMark lang={c.lang} size={30} />
+                <span className="min-w-0 flex-1 font-medium">{c.short === "M" ? "M" : c.name}</span>
+                {rec ? (
+                  <span className={`text-sm font-semibold tabular-nums ${rec.best >= EXAM_PASS ? "text-good" : "text-muted"}`}>{rec.best}%</span>
+                ) : (
+                  <IconTrophy size={18} className="text-muted" />
+                )}
+              </Link>
             );
           })}
         </div>

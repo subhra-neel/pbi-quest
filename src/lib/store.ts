@@ -23,8 +23,19 @@ export interface Progress {
   settings: { dailyGoal: number; hearts: boolean; unlockAll: boolean; sound: boolean; name: string };
   drafts: Record<string, string>; // playground drafts per language
   codeSolved: number;
+  /** Checkpoint exams per language: best and latest score (0–100). */
+  exams: Record<string, ExamRecord>;
   updatedAt: number;
 }
+
+export interface ExamRecord {
+  best: number;
+  last: number;
+  attempts: number;
+  at: number;
+}
+
+export const EXAM_PASS = 70;
 
 export const MAX_HEARTS = 5;
 const HEART_REFILL_MS = 20 * 60 * 1000;
@@ -43,6 +54,7 @@ export function emptyProgress(): Progress {
     settings: { dailyGoal: 30, hearts: true, unlockAll: false, sound: true, name: "" },
     drafts: {},
     codeSolved: 0,
+    exams: {},
     updatedAt: 0,
   };
 }
@@ -249,6 +261,25 @@ export function completeLesson(r: LessonResult): Reward {
   };
 }
 
+/** Record a finished checkpoint exam. XP and streak work like a practice session. */
+export function completeExam(lang: string, correct: number, total: number, codeSolved: number): Reward & { score: number; bestBefore: number | null } {
+  const score = total ? Math.round((correct / total) * 100) : 0;
+  const prev = getProgress().exams?.[lang];
+  const reward = completeLesson({ lessonId: `exam-${lang}`, mistakes: total - correct, codeSolved, practice: true });
+  const bonus = score >= EXAM_PASS ? 20 : 5;
+  const had = getProgress().achievements;
+  const earned = [score >= EXAM_PASS ? "exam-pass" : "", score === 100 ? "exam-perfect" : ""].filter((a) => a && !had[a]);
+  update((p) => {
+    const day = today();
+    const exams = { ...(p.exams ?? {}), [lang]: { best: Math.max(prev?.best ?? 0, score), last: score, attempts: (prev?.attempts ?? 0) + 1, at: Date.now() } };
+    const next = { ...p, exams, xp: p.xp + bonus, activity: { ...p.activity, [day]: (p.activity[day] ?? 0) + bonus } };
+    if (score >= EXAM_PASS && !next.achievements["exam-pass"]) next.achievements = { ...next.achievements, "exam-pass": Date.now() };
+    if (score === 100 && !next.achievements["exam-perfect"]) next.achievements = { ...next.achievements, "exam-perfect": Date.now() };
+    return next;
+  });
+  return { ...reward, xp: reward.xp + bonus, newAchievements: [...reward.newAchievements, ...earned], score, bestBefore: prev?.best ?? null };
+}
+
 // ---------------------------------------------------------------------------
 // Achievements
 // ---------------------------------------------------------------------------
@@ -266,6 +297,8 @@ export const ACHIEVEMENTS: { id: string; title: string; detail: string }[] = [
   { id: "polyglot", title: "Polyglot", detail: "Finish a lesson in all five languages" },
   { id: "calculate", title: "CALCULATE whisperer", detail: "Finish the CALCULATE unit in DAX" },
   { id: "time-lord", title: "Time intelligence", detail: "Finish the time intelligence unit in DAX" },
+  { id: "exam-pass", title: "Checkpoint passed", detail: `Score ${EXAM_PASS}% or more in a checkpoint exam` },
+  { id: "exam-perfect", title: "Full marks", detail: "Score 100% in a checkpoint exam" },
 ];
 
 function checkAchievements(p: Progress, ctx: { perfect: boolean }): string[] {
@@ -309,6 +342,16 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     mistakes: { ...a.mistakes, ...b.mistakes },
     codeSolved: Math.max(a.codeSolved, b.codeSolved),
     drafts: { ...a.drafts, ...b.drafts },
+    exams: mergeExams(a.exams ?? {}, b.exams ?? {}),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
+}
+
+function mergeExams(a: Record<string, ExamRecord>, b: Record<string, ExamRecord>): Record<string, ExamRecord> {
+  const out = { ...a };
+  for (const [k, v] of Object.entries(b)) {
+    const x = out[k];
+    out[k] = !x ? v : { best: Math.max(x.best, v.best), last: x.at >= v.at ? x.last : v.last, attempts: Math.max(x.attempts, v.attempts), at: Math.max(x.at, v.at) };
+  }
+  return out;
 }

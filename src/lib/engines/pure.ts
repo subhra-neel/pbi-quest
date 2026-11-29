@@ -4,7 +4,7 @@
  */
 import type { Cell, CheckSpec, GradeResult, ResultTable, RunOutput } from "./types";
 import { columnValues, DaxError, evaluateGrid, functionsInProgram, loadProgram, runQueries } from "./dax/engine";
-import { MDuration, MError, MFunction, MRecord, MTable, MType, runM, type MValue } from "./m/interpreter";
+import { MDuration, MError, MErrorCell, MFunction, MRecord, MTable, MType, runM, type MValue } from "./m/interpreter";
 
 export function toCell(v: unknown): Cell {
   if (v === null || v === undefined) return null;
@@ -12,6 +12,7 @@ export function toCell(v: unknown): Cell {
   if (typeof v === "number") return isNaN(v) ? "NaN" : v;
   if (typeof v === "string" || typeof v === "boolean") return v;
   if (v instanceof MDuration) return `${v.days} days`;
+  if (v instanceof MErrorCell) return `Error: ${v.message}`;
   if (v instanceof MTable) return "[Table]";
   if (v instanceof MRecord) return "[Record]";
   if (v instanceof MFunction) return "[Function]";

@@ -34,7 +34,7 @@ export const daxBusinessUnits = [
         "Pedal & Co now has planning data next to its sales:\n\n- **Inventory** — one row per product per month-end (`SnapshotDate`): opening, received, sold and closing units.\n- **PurchaseOrders** — every order placed with a supplier, when it was expected and when it arrived.\n- **Forecast** — the demand forecast for 2024, per product per month.\n\nAll three are related to Product and to the Date table, so the same slicers and rows work across sales and planning.",
         {
           analogy: "Sales is the till receipt roll; Inventory is the stock-room count you do on the last evening of each month; PurchaseOrders is the folder of supplier delivery notes.",
-          tip: "Open Data model in the sidebar to see how every table connects.",
+          tip: "Open Dataset in the sidebar to see how every table connects.",
         },
       ),
       concept(

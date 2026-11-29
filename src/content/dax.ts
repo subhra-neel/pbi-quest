@@ -1,6 +1,7 @@
 import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } from "./types";
 import type { CheckSpec } from "@/lib/engines/types";
 import { daxBusinessUnits } from "./dax-business";
+import { daxAdvancedUnits } from "./dax-advanced";
 
 const by = (measures: string[], rows: string[], extra: Partial<CheckSpec> & { slicers?: { column: string; values: (string | number | boolean)[] }[]; total?: boolean } = {}): CheckSpec => {
   const { slicers, total, ...rest } = extra;
@@ -806,5 +807,6 @@ export const dax = buildCourse(
       ]),
     ]),
     ...daxBusinessUnits,
+    ...daxAdvancedUnits,
   ],
 );
