@@ -168,7 +168,7 @@ export function friendlySqlError(msg: string): string {
   const m = msg.match(/no such column: (.+)/);
   if (m) return `There's no column called ${m[1]}. Check the spelling, and use a table prefix (s.ProductKey) when two tables share a column name.`;
   const t = msg.match(/no such table: (.+)/);
-  if (t) return `There's no table called ${t[1]}. Tables: Sales, Product, Customer, Date, Targets, RawOrders.`;
+  if (t) return `There's no table called ${t[1]}. Tables: ${TABLES.map((x) => x.name).join(", ")}.`;
   if (/ambiguous column name: (.+)/.test(msg)) return `${msg} — two joined tables both have this column. Prefix it with the table alias, e.g. s.ProductKey.`;
   if (/misuse of aggregate/.test(msg)) return `${msg} — aggregates (SUM, COUNT…) can't go in WHERE. Filter groups with HAVING instead.`;
   if (/near "(\w+)": syntax error/.test(msg)) return `Syntax error near "${msg.match(/near "(\w+)"/)![1]}". Check commas between columns and the order SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY.`;
