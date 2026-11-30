@@ -238,7 +238,14 @@ kbd {
   background: var(--surface) !important;
   border: 1px solid var(--line) !important;
   border-radius: 8px;
-  overflow: hidden;
+}
+/* The list scrolls; the tooltip itself must not clip the description panel beside it. */
+.cm-tooltip-autocomplete > ul {
+  border-radius: 8px;
+}
+.cm-tooltip:has(> .pbi-sig) {
+  border: none !important;
+  background: transparent !important;
 }
 .cm-tooltip-autocomplete ul li[aria-selected] {
   background: var(--sql-soft) !important;

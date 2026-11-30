@@ -72,6 +72,11 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   (`src/lib/engines/dax/visual.ts`, check mode `visual`), and a DAX query view
   unit (test-then-commit workflow, debugging measures, column statistics,
   duplicate checks, INFO.VIEW.RELATIONSHIPS)
+- IntelliSense-style editor help in every language (`src/lib/function-docs/`,
+  `src/components/editor-help.ts`): autocomplete shows each function's syntax,
+  description and arguments; inside a call, a signature tooltip highlights the
+  current argument and explains it. Tests check every DAX and M function the
+  engines support is documented
 - Capstone projects (`/projects`): profitability prediction dashboard, inventory
   health review, budget & cash runway review. Graded steps switch languages
   (Power Query → DAX → SQL → Python/R), then a Power BI Desktop lab checklist

@@ -6,12 +6,13 @@ import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirro
 import { bracketMatching, HighlightStyle, indentOnInput, StreamLanguage, syntaxHighlighting, type StreamParser } from "@codemirror/language";
 import { autocompletion, closeBrackets, closeBracketsKeymap, completeFromList, type Completion } from "@codemirror/autocomplete";
 import { sql, MSSQL } from "@codemirror/lang-sql";
-import { python } from "@codemirror/lang-python";
+import { python, pythonLanguage } from "@codemirror/lang-python";
 import { r as rMode } from "@codemirror/legacy-modes/mode/r";
 import { tags as t } from "@lezer/highlight";
 import type { Lang } from "@/lib/engines/types";
 import { TABLES } from "@/lib/data/model";
 import { M_LIBRARY } from "@/lib/engines/m/interpreter";
+import { functionCompletions, signatureHelp, sourceFor } from "./editor-help";
 
 const DAX_FUNCTIONS = `SUM AVERAGE MIN MAX COUNT COUNTA COUNTROWS COUNTBLANK DISTINCTCOUNT SUMX AVERAGEX MINX MAXX COUNTX CONCATENATEX RANKX CALCULATE CALCULATETABLE FILTER ALL ALLEXCEPT ALLSELECTED REMOVEFILTERS KEEPFILTERS VALUES DISTINCT RELATED RELATEDTABLE USERELATIONSHIP TREATAS LOOKUPVALUE EARLIER SELECTEDVALUE HASONEVALUE ISFILTERED ISCROSSFILTERED ADDCOLUMNS SELECTCOLUMNS SUMMARIZE SUMMARIZECOLUMNS TOPN CROSSJOIN UNION INTERSECT EXCEPT ROW GENERATESERIES CALENDAR DATESYTD DATESQTD DATESMTD TOTALYTD TOTALQTD TOTALMTD SAMEPERIODLASTYEAR DATEADD PARALLELPERIOD PREVIOUSMONTH PREVIOUSQUARTER PREVIOUSYEAR NEXTMONTH DATESINPERIOD DATESBETWEEN FIRSTDATE LASTDATE STARTOFMONTH ENDOFMONTH STARTOFQUARTER ENDOFQUARTER STARTOFYEAR ENDOFYEAR CLOSINGBALANCEMONTH CLOSINGBALANCEQUARTER CLOSINGBALANCEYEAR OPENINGBALANCEMONTH OPENINGBALANCEQUARTER OPENINGBALANCEYEAR LASTNONBLANK FIRSTNONBLANK LASTNONBLANKVALUE IF IFERROR SWITCH AND OR NOT TRUE FALSE BLANK ISBLANK COALESCE DIVIDE ROUND ROUNDUP ROUNDDOWN INT ABS MOD POWER SQRT VALUE FORMAT LEFT RIGHT MID LEN UPPER LOWER TRIM SUBSTITUTE SEARCH FIND CONTAINSSTRING DATE YEAR MONTH DAY QUARTER WEEKDAY EOMONTH EDATE DATEDIFF TODAY ISINSCOPE CROSSFILTER OFFSET WINDOW INDEX ORDERBY PARTITIONBY RUNNINGSUM MOVINGAVERAGE PREVIOUS NEXT FIRST LAST COLLAPSE COLLAPSEALL ISATLEVEL INFO.VIEW.RELATIONSHIPS`.split(" ");
 
@@ -96,24 +97,33 @@ const columnRefs = TABLES.flatMap((tb) => tb.columns.map((c) => (/^[A-Za-z]\w*$/
 
 function completions(lang: Lang): Completion[] {
   const tableNames = TABLES.map((tb) => ({ label: tb.name, type: "class" }));
-  if (lang === "dax") return [...DAX_FUNCTIONS.map((f) => ({ label: f, type: "function", apply: f + "(" })), ...columnRefs.map((c) => ({ label: c, type: "property" })), ...tableNames];
-  if (lang === "m") return [...M_LIBRARY.filter((f) => !f.startsWith("#")).map((f) => ({ label: f, type: "function" })), ...[...M_KEYWORDS].map((k) => ({ label: k, type: "keyword" })), ...tableNames, ...["Order.Ascending", "Order.Descending", "JoinKind.LeftOuter", "JoinKind.Inner", "JoinKind.LeftAnti", "Int64.Type", "Replacer.ReplaceText", "Replacer.ReplaceValue"].map((c) => ({ label: c, type: "constant" }))];
+  if (lang === "dax") return [...columnRefs.map((c) => ({ label: c, type: "property" })), ...tableNames];
+  if (lang === "m") return [...[...M_KEYWORDS].map((k) => ({ label: k, type: "keyword" })), ...tableNames, ...["Order.Ascending", "Order.Descending", "JoinKind.LeftOuter", "JoinKind.Inner", "JoinKind.LeftAnti", "Int64.Type", "Replacer.ReplaceText", "Replacer.ReplaceValue"].map((c) => ({ label: c, type: "constant" }))];
   const cols = TABLES.flatMap((tb) => tb.columns.map((c) => ({ label: c.name, type: "property", detail: tb.name })));
   return [...tableNames, ...cols];
 }
 
+// Patterns for the word being typed: dotted names in DAX/M/R, plain words in SQL and after a dot in Python.
+const WORD: Record<Lang, RegExp> = { dax: /[A-Za-z_][\w.]*$/, m: /[A-Za-z_#][\w.]*$/, sql: /[A-Za-z_]\w*$/, python: /[A-Za-z_]\w*$/, r: /[A-Za-z_.][\w.]*$/ };
+
 function languageFor(lang: Lang): Extension[] {
   switch (lang) {
     case "dax":
-      return [StreamLanguage.define(daxParser), autocompletion({ override: [completeFromList(completions("dax"))] })];
+      return [StreamLanguage.define(daxParser), autocompletion({ override: [sourceFor(functionCompletions("dax", DAX_FUNCTIONS), WORD.dax), completeFromList(completions("dax"))] })];
     case "m":
-      return [StreamLanguage.define(mParser), autocompletion({ override: [completeFromList(completions("m"))] })];
+      return [
+        StreamLanguage.define(mParser),
+        autocompletion({ override: [sourceFor(functionCompletions("m", M_LIBRARY), WORD.m), completeFromList(completions("m"))] }),
+      ];
     case "sql":
-      return [sql({ dialect: MSSQL, upperCaseKeywords: true, schema: Object.fromEntries(TABLES.map((tb) => [tb.name, tb.columns.map((c) => c.name)])) })];
+      return [
+        sql({ dialect: MSSQL, upperCaseKeywords: true, schema: Object.fromEntries(TABLES.map((tb) => [tb.name, tb.columns.map((c) => c.name)])) }),
+        MSSQL.language.data.of({ autocomplete: sourceFor(functionCompletions("sql"), WORD.sql) }),
+      ];
     case "python":
-      return [python(), autocompletion()];
+      return [python(), pythonLanguage.data.of({ autocomplete: sourceFor(functionCompletions("python"), WORD.python) }), autocompletion()];
     case "r":
-      return [StreamLanguage.define(rMode), autocompletion({ override: [completeFromList(completions("r"))] })];
+      return [StreamLanguage.define(rMode), autocompletion({ override: [sourceFor(functionCompletions("r"), WORD.r), completeFromList(completions("r"))] })];
   }
 }
 
@@ -166,6 +176,7 @@ export function CodeEditor({
           indentWithTab,
         ]),
         ...languageFor(lang),
+        readOnly ? [] : signatureHelp(lang),
         EditorView.lineWrapping,
         EditorState.readOnly.of(readOnly),
         EditorView.contentAttributes.of({ "aria-label": ariaLabel }),
