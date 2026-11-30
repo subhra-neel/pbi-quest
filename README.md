@@ -37,7 +37,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 133 lessons across 52 units — including business-metrics units in every
+- 138 lessons across 53 units — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
@@ -60,7 +60,10 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   calculation groups, field parameters, RLS, performance); advanced Power Query
   (error cells, try/otherwise, List.Accumulate/Generate, dynamic columns,
   combine-files, folding, parameters); advanced SQL (window frames, NTILE, date
-  spines, purchase gaps, pivots, latest-per-group); predictive analytics in
+  spines, purchase gaps, pivots, latest-per-group); complex SQL filtering and
+  query chains (AND/OR precedence, IN/BETWEEN/LIKE, NULL traps, EXISTS and NOT
+  EXISTS, correlated subqueries, the LEFT JOIN ON-vs-WHERE trap, multi-step CTE
+  pipelines, temp tables and chained views); predictive analytics in
   Python and R (trend forecasts with a hold-out test, regression R², z-score
   anomalies, RFM segments)
 - Checkpoint exams (`/exam/<lang>`): 20-minute timed test, one question per
