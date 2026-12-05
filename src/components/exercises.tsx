@@ -11,6 +11,7 @@ import { DataPreview } from "./data-preview";
 import { IconBulb, IconPlay } from "./icons";
 import { LANG_META } from "@/lib/langs";
 import { TABLES } from "@/lib/data/model";
+import { hintLadder, looksLikeCode, splitCodeHint } from "@/lib/hints";
 
 const TABLE_NAMES = TABLES.map((t) => t.name);
 
@@ -18,6 +19,7 @@ export interface CheckOutcome {
   correct: boolean;
   message?: string;
   details?: string[];
+  tips?: string[];
   /** Counted as a solved coding challenge. */
   solvedCode?: boolean;
   /** Shown solution: still counts as a mistake. */
@@ -31,24 +33,8 @@ export interface ExerciseProps {
   setCheck: (fn: (() => Promise<CheckOutcome> | CheckOutcome) | null) => void;
 }
 
-function hash(s: string) {
-  let h = 2166136261;
-  for (let i = 0; i < s.length; i++) h = Math.imul(h ^ s.charCodeAt(i), 16777619);
-  return h >>> 0;
-}
-
-export function seededShuffle<T>(arr: T[], seed: string): T[] {
-  const out = [...arr];
-  let x = hash(seed) || 1;
-  for (let i = out.length - 1; i > 0; i--) {
-    x ^= x << 13;
-    x ^= x >>> 17;
-    x ^= x << 5;
-    const j = (x >>> 0) % (i + 1);
-    [out[i], out[j]] = [out[j], out[i]];
-  }
-  return out;
-}
+export { seededShuffle } from "@/lib/shuffle";
+import { seededShuffle } from "@/lib/shuffle";
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -111,7 +97,14 @@ function Mcq({ ex, lang, locked, setCheck }: ExerciseProps) {
   const order = useMemo(() => (ex.type === "mcq" ? seededShuffle(ex.options.map((_, i) => i), ex.id) : []), [ex]);
   useEffect(() => {
     if (ex.type !== "mcq") return;
-    setCheck(picked === null ? null : () => ({ correct: picked === ex.answer, message: ex.explain }));
+    setCheck(
+      picked === null
+        ? null
+        : () =>
+            picked === ex.answer
+              ? { correct: true, message: ex.explain }
+              : { correct: false, message: `The answer is **${ex.options[ex.answer]}**. ${ex.explain}`, details: [`You chose: ${ex.options[picked]}`] },
+    );
   }, [picked, ex, setCheck]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -261,7 +254,7 @@ function Match({ ex, locked, setCheck }: ExerciseProps) {
   const [wrong, setWrong] = useState<number | null>(null);
   const misses = useRef(0);
   useEffect(() => {
-    setCheck(done.length === pairs.length ? () => ({ correct: misses.current === 0, message: misses.current ? `Matched with ${misses.current} wrong pairing${misses.current > 1 ? "s" : ""}.` : "All pairs matched." }) : null);
+    setCheck(done.length === pairs.length ? () => ({ correct: misses.current === 0, message: misses.current ? `Matched with ${misses.current} wrong pairing${misses.current > 1 ? "s" : ""}. The pairs are:` : "All pairs matched.", details: misses.current ? pairs.map(([a, b]) => `\`${a}\` → ${b}`) : undefined }) : null);
   }, [done, pairs.length, setCheck]);
   const pickRight = (ri: number) => {
     if (sel === null) return;
@@ -357,12 +350,14 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
               revealed,
               message: g.pass ? (revealed ? "That's the solution — you'll see this one again in review." : c.explain ?? g.message) : g.message,
               details: g.details,
+              tips: g.pass ? undefined : g.tips,
             };
           },
     );
   }, [src, c, lang, setCheck, revealed]);
 
   if (!c) return null;
+  const hints = hintLadder(lang, c);
   const tablesMentioned = TABLE_NAMES.filter((t) => new RegExp(`\\b${t}\\b`).test(c.solution + c.prompt));
   const isDaxMeasure = lang === "dax" && c.check.dax?.mode === "measure";
   const isVisualCalc = lang === "dax" && c.check.dax?.mode === "visual";
@@ -389,12 +384,12 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
             </button>
             <span className="text-xs text-muted">Ctrl/⌘ + Enter</span>
             <div className="ml-auto flex gap-2">
-              {hintsShown < c.hints.length && (
+              {hintsShown < hints.length && (
                 <button type="button" onClick={() => setHintsShown(hintsShown + 1)} className="rounded-lg px-2.5 py-1.5 text-sm font-medium text-muted hover:bg-sunk hover:text-ink">
-                  {hintsShown === 0 ? "Hint" : "Another hint"}
+                  {hintsShown === 0 ? "Hint" : "Next hint"} ({hintsShown + 1}/{hints.length})
                 </button>
               )}
-              {(fails >= 2 || hintsShown >= c.hints.length) && !revealed && !locked && (
+              {(fails >= 2 || hintsShown >= hints.length) && !revealed && !locked && (
                 <button
                   type="button"
                   onClick={() => {
@@ -419,13 +414,15 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
             </p>
           )}
           {hintsShown > 0 && (
-            <ul className="flex flex-col gap-1.5 rounded-lg border border-line bg-surface px-4 py-3 text-[14px]">
-              {c.hints.slice(0, hintsShown).map((h, i) => (
-                <li key={i} className="prose-lite">
-                  {inline(h.replace(/^(?!.*`)(.*\(.*\).*)$/, "`$1`"))}
+            <ol className="flex flex-col gap-2 rounded-lg border border-line bg-surface px-4 py-3 text-[14px]" aria-label="Hints">
+              {hints.slice(0, hintsShown).map((h, i) => (
+                <li key={i} className="flex gap-2">
+                  <span className="shrink-0 font-semibold text-muted tabular-nums">{i + 1}.</span>
+                  <div className="min-w-0 prose-lite">{h.includes("\n") ? <Markdown text={h} /> : inline(looksLikeCode(h) ? ((c, rest) => `\`${c}\`${rest ? " " + rest : ""}`)(...splitCodeHint(h)) : h)}</div>
                 </li>
               ))}
-            </ul>
+              {hintsShown < hints.length && <li className="text-[13px] text-muted">{hints.length - hintsShown} more hint{hints.length - hintsShown === 1 ? "" : "s"} available.</li>}
+            </ol>
           )}
         </div>
         <div className="flex min-w-0 flex-col gap-3">

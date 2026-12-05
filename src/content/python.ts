@@ -152,7 +152,7 @@ export const python = buildCourse(
           check: { dataset: "Sales" },
           hints: ['Lines=("OrderID", "count")'],
         }),
-        fill("Average price per category.", 'Product.___("Category", as_index=False)["UnitPrice"].___()', ["groupby", "mean"], "groupby then the aggregation method.", ["groupby", "mean", "sum", "pivot", "avg"]),
+        fill("Average price per category.", 'Product.___("Category", as_index=False)["UnitPrice"].___()', ["groupby", "mean"], "groupby(\"Category\", as_index=False) splits the rows by category (keeping Category as a column), [\"UnitPrice\"] picks the column, and .mean() averages it, like SQL's SELECT Category, AVG(UnitPrice) \u2026 GROUP BY Category.", ["groupby", "mean", "sum", "pivot", "avg"]),
       ]),
       lesson("Sorting and top N", [
         code({
@@ -169,7 +169,7 @@ export const python = buildCourse(
           check: { dataset: "Sales", ordered: true },
           hints: ["Add Revenue, group, sum, sort, head."],
         }),
-        arrange("Build the chain for units per product, sorted high to low.", ['dataset.groupby("ProductKey")', '["Quantity"]', ".sum()", ".sort_values(ascending=False)"], [".head()", ".mean()"], "Group → pick column → aggregate → sort."),
+        arrange("Build the chain for units per product, sorted high to low.", ['dataset.groupby("ProductKey")', '["Quantity"]', ".sum()", ".sort_values(ascending=False)"], [".head()", ".mean()"], "The chain reads like a sentence: group by product → take Quantity → add it up → sort largest first. Each step returns something the next method can work on, just like Applied Steps."),
       ]),
     ]),
     unit("Merging & reshaping", "Join tables, pivot and melt.", [

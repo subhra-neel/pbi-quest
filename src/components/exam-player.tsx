@@ -1,10 +1,12 @@
 "use client";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Course, ExerciseWithId, Unit } from "@/content/types";
-import { Exercise, seededShuffle, type CheckOutcome } from "./exercises";
+import type { Course, ExerciseWithId } from "@/content/types";
+import { Exercise, type CheckOutcome } from "./exercises";
+import { buildExam, EXAM_MIN_LESSONS, finishedByUnit, lessonIdOf, unitIdOf } from "@/lib/scope";
 import { IconBolt, IconTrophy, IconX } from "./icons";
 import { inline } from "./markdown";
+import { FeedbackDetails } from "./feedback-view";
 import { LangMark } from "./lang-mark";
 import { LANG_META } from "@/lib/langs";
 import { completeExam, EXAM_PASS, useHydrated, useProgress, type Reward } from "@/lib/store";
@@ -12,39 +14,13 @@ import { warmUp } from "@/lib/engines/run";
 
 const MINUTES = 20;
 const QUIZ_MAX = 12;
-const quizTypes = new Set(["mcq", "fill", "arrange", "match"]);
 
-type Answer = { id: string; correct: boolean; message?: string; skipped?: boolean };
-type Scope = "all" | "started";
-
-const unitIdOf = (exId: string) => exId.split("-").slice(0, 2).join("-");
-const lessonIdOf = (exId: string) => exId.split("-").slice(0, 3).join("-");
-
-function buildExam(course: Course, units: Unit[], seed: string): ExerciseWithId[] {
-  const quiz: ExerciseWithId[] = [];
-  for (const u of seededShuffle(units, seed + "u")) {
-    const pool = u.lessons.flatMap((l) => l.exercises.filter((e) => quizTypes.has(e.type)));
-    if (pool.length) quiz.push(seededShuffle(pool, seed + u.id)[0]);
-  }
-  const codeCount = course.lang === "python" || course.lang === "r" ? 2 : 3;
-  const codePool = units.flatMap((u) => u.lessons.flatMap((l) => l.exercises.filter((e) => e.type === "code")));
-  const code: ExerciseWithId[] = [];
-  const usedUnits = new Set<string>();
-  for (const e of seededShuffle(codePool, seed + "c")) {
-    if (code.length >= codeCount) break;
-    if (usedUnits.has(unitIdOf(e.id))) continue;
-    usedUnits.add(unitIdOf(e.id));
-    code.push(e);
-  }
-  // Quiz questions first (mixed order), hands-on challenges at the end.
-  return [...seededShuffle(quiz.slice(0, QUIZ_MAX), seed + "q"), ...code];
-}
+type Answer = { id: string; correct: boolean; message?: string; details?: string[]; tips?: string[]; skipped?: boolean };
 
 export function ExamPlayer({ course }: { course: Course }) {
   const p = useProgress();
   const hydrated = useHydrated();
   const [phase, setPhase] = useState<"intro" | "running" | "done">("intro");
-  const [scope, setScope] = useState<Scope>("all");
   const [questions, setQuestions] = useState<ExerciseWithId[]>([]);
   const [pos, setPos] = useState(0);
   const [answers, setAnswers] = useState<Answer[]>([]);
@@ -57,7 +33,10 @@ export function ExamPlayer({ course }: { course: Course }) {
   const meta = LANG_META[course.lang];
   const record = hydrated ? p.exams?.[course.lang] : undefined;
 
-  const startedUnits = useMemo(() => course.units.filter((u) => u.lessons.some((l) => p.lessons[l.id])), [course, p.lessons]);
+  // Only finished lessons are examined; unfinished lessons and units are left out.
+  const finished = useMemo(() => finishedByUnit(course, p.lessons), [course, p.lessons]);
+  const finishedCount = finished.reduce((n, g) => n + g.lessons.length, 0);
+  const open = finishedCount >= EXAM_MIN_LESSONS;
 
   const setCheck = useCallback((fn: (() => Promise<CheckOutcome> | CheckOutcome) | null) => {
     checkRef.current = fn;
@@ -65,8 +44,8 @@ export function ExamPlayer({ course }: { course: Course }) {
   }, []);
 
   const start = () => {
-    const units = scope === "started" && startedUnits.length ? startedUnits : course.units;
-    const qs = buildExam(course, units, String(Date.now()));
+    if (!open) return;
+    const qs = buildExam(course, p.lessons, String(Date.now()));
     setQuestions(qs);
     setAnswers([]);
     setPos(0);
@@ -130,7 +109,7 @@ export function ExamPlayer({ course }: { course: Course }) {
     setBusy(true);
     const res = await checkRef.current();
     setBusy(false);
-    next({ id: questions[pos].id, correct: res.correct && !res.revealed, message: res.revealed ? "You looked at the solution." : res.message });
+    next({ id: questions[pos].id, correct: res.correct && !res.revealed, message: res.revealed ? "You looked at the solution." : res.message, details: res.details, tips: res.tips });
   };
 
   // ------------------------------------------------------------------ intro
@@ -144,36 +123,51 @@ export function ExamPlayer({ course }: { course: Course }) {
           <LangMark lang={course.lang} size={52} />
           <div>
             <h1 className="text-[2rem] font-bold leading-tight">{course.name} checkpoint</h1>
-            <p className="text-muted">One question from each unit plus hands-on challenges.</p>
+            <p className="text-muted">Questions from your finished lessons, plus hands-on challenges.</p>
           </div>
         </div>
-        <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-5 text-[15px]">
-          <li>Up to {QUIZ_MAX} quick questions and {course.lang === "python" || course.lang === "r" ? 2 : 3} coding challenges, {MINUTES} minutes.</li>
-          <li>No feedback until the end, and no hearts to lose. Each question gets one submission.</li>
-          <li>Pass mark {EXAM_PASS}%. Your results show which units to revisit.</li>
-        </ul>
-        <fieldset className="flex flex-col gap-2">
-          <legend className="mb-1 font-semibold">Cover</legend>
-          {(
-            [
-              ["all", `The whole course (${course.units.length} units)`],
-              ["started", startedUnits.length ? `Units I've started (${startedUnits.length})` : "Units I've started (none yet)"],
-            ] as [Scope, string][]
-          ).map(([v, label]) => (
-            <label key={v} className={`flex cursor-pointer items-center gap-3 rounded-lg border-2 px-4 py-2.5 ${scope === v ? "border-ink bg-surface" : "border-line"} ${v === "started" && !startedUnits.length ? "pointer-events-none opacity-50" : ""}`}>
-              <input type="radio" name="scope" value={v} checked={scope === v} onChange={() => setScope(v)} disabled={v === "started" && !startedUnits.length} />
-              {label}
-            </label>
-          ))}
-        </fieldset>
+        {!hydrated ? null : open ? (
+          <>
+            <ul className="flex flex-col gap-1.5 rounded-xl border border-line bg-surface p-5 text-[15px]">
+              <li>
+                Questions come only from the {finishedCount} lesson{finishedCount === 1 ? "" : "s"} you&rsquo;ve finished. Lessons you haven&rsquo;t finished are left out until you do.
+              </li>
+              <li>Up to {QUIZ_MAX} quick questions spread across your finished units, then {course.lang === "python" || course.lang === "r" ? 2 : 3} coding challenges, {MINUTES} minutes.</li>
+              <li>No feedback until the end, and no hearts to lose. Each question gets one submission.</li>
+              <li>Pass mark {EXAM_PASS}%. Your results show which units to revisit, with an explanation for every miss.</li>
+            </ul>
+            <details className="rounded-xl border border-line bg-surface px-5 py-3 text-[15px]">
+              <summary className="cursor-pointer font-semibold">What this exam covers ({finished.length} unit{finished.length === 1 ? "" : "s"})</summary>
+              <ul className="mt-2 flex flex-col gap-1 text-muted">
+                {finished.map((g) => (
+                  <li key={g.unit.id}>
+                    <span className="text-ink">{g.unit.title}</span> · {g.lessons.length === g.unit.lessons.length ? "all lessons" : `${g.lessons.length} of ${g.unit.lessons.length} lessons`}
+                  </li>
+                ))}
+              </ul>
+            </details>
+          </>
+        ) : (
+          <div className="rounded-xl border border-dashed border-line-strong bg-surface p-5 text-[15px]">
+            <p className="font-semibold">The exam opens after {EXAM_MIN_LESSONS} finished lessons in {course.name}.</p>
+            <p className="mt-1 text-muted">
+              You&rsquo;ve finished {finishedCount}. It only ever asks about lessons you&rsquo;ve completed, so there&rsquo;s nothing to test yet.
+            </p>
+            <Link href={`/learn/${course.lang}`} className="mt-3 inline-flex rounded-lg bg-ink px-4 py-2 font-semibold text-surface">
+              Continue the course
+            </Link>
+          </div>
+        )}
         {record && (
           <p className="text-sm text-muted">
             Best score {record.best}% · last {record.last}% · {record.attempts} attempt{record.attempts === 1 ? "" : "s"}
           </p>
         )}
-        <button type="button" onClick={start} className="rounded-xl px-6 py-3.5 text-lg font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: meta.color }}>
-          Start the exam
-        </button>
+        {open && (
+          <button type="button" onClick={start} className="rounded-xl px-6 py-3.5 text-lg font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: meta.color }}>
+            Start the exam
+          </button>
+        )}
       </div>
     );
   }
@@ -243,7 +237,8 @@ export function ExamPlayer({ course }: { course: Course }) {
                     </div>
                     {q.type === "fill" && <p className="mb-1 font-mono text-[13px]">{q.template}</p>}
                     {a.skipped && <p className="text-muted">Not answered.</p>}
-                    {!a.skipped && a.message && a.message !== explain && <p className="whitespace-pre-wrap text-muted">{inline(a.message)}</p>}
+                    {!a.skipped && a.message && a.message !== explain && q.type !== "mcq" && <p className="whitespace-pre-wrap text-muted">{inline(a.message)}</p>}
+                    {!a.skipped && <FeedbackDetails details={a.details} tips={a.tips} className="mt-1.5" />}
                     {explain && <p className="mt-1">{inline(explain)}</p>}
                     {q.type === "fill" && <p className="mt-1 text-muted">Answer: {q.answers.map((x) => x[0]).join(", ")}</p>}
                     {q.type === "mcq" && <p className="mt-1 text-muted">Answer: {inline(q.options[q.answer])}</p>}

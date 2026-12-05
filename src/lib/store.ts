@@ -27,7 +27,15 @@ export interface Progress {
   exams: Record<string, ExamRecord>;
   /** Power BI Desktop lab checklists: project id -> ticked item indexes. */
   labs: Record<string, number[]>;
+  /** The latest daily test taken: its day and first-try score. */
+  daily?: DailyRecord;
   updatedAt: number;
+}
+
+export interface DailyRecord {
+  date: string;
+  correct: number;
+  total: number;
 }
 
 export interface ExamRecord {
@@ -283,6 +291,11 @@ export function completeExam(lang: string, correct: number, total: number, codeS
   return { ...reward, xp: reward.xp + bonus, newAchievements: [...reward.newAchievements, ...earned], score, bestBefore: prev?.best ?? null };
 }
 
+/** Record today's daily test (the session itself is scored like practice). */
+export function recordDaily(correct: number, total: number) {
+  update((p) => ({ ...p, daily: { date: today(), correct, total } }));
+}
+
 // ---------------------------------------------------------------------------
 // Spaced review
 // ---------------------------------------------------------------------------
@@ -376,6 +389,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     drafts: { ...a.drafts, ...b.drafts },
     exams: mergeExams(a.exams ?? {}, b.exams ?? {}),
     labs: mergeLabs(a.labs ?? {}, b.labs ?? {}),
+    daily: (b.daily?.date ?? "") > (a.daily?.date ?? "") ? b.daily : (a.daily ?? b.daily),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };
 }

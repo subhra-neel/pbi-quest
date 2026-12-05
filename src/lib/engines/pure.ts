@@ -2,7 +2,9 @@
  * Synchronous runners (DAX, M) plus grading helpers. No browser APIs, so the
  * whole curriculum can be verified in tests.
  */
-import type { Cell, CheckSpec, GradeResult, ResultTable, RunOutput } from "./types";
+import type { Cell, CheckSpec, GradeResult, Lang, ResultTable, RunOutput } from "./types";
+import { diagnoseTables, explainError } from "./feedback";
+import { lookupFn } from "@/lib/function-docs";
 import { columnValues, DaxError, evaluateGrid, functionsInProgram, loadProgram, runQueries } from "./dax/engine";
 import { evaluateVisual } from "./dax/visual";
 import { MDuration, MError, MErrorCell, MFunction, MRecord, MTable, MType, runM, type MValue } from "./m/interpreter";
@@ -80,70 +82,13 @@ export function runMPure(code: string): RunOutput {
 // Comparing results
 // --------------------------------------------------------------------------
 
-function norm(v: Cell): string {
-  if (v === null || v === "" || v === "NaN" || v === "NA") return "∅";
-  if (typeof v === "boolean") return v ? "b:1" : "b:0";
-  if (typeof v === "number") {
-    if (!isFinite(v)) return "∅";
-    return "n:" + (Math.round(v * 1e4) / 1e4).toString();
-  }
-  let s = String(v).trim();
-  if (/^\d{4}-\d{2}-\d{2}([T ]00:00:00(\.000)?Z?)?$/.test(s)) s = s.slice(0, 10);
-  if (/^-?\d+(\.\d+)?$/.test(s)) return "n:" + (Math.round(Number(s) * 1e4) / 1e4).toString();
-  if (s === "TRUE" || s === "True" || s === "true") return "b:1";
-  if (s === "FALSE" || s === "False" || s === "false") return "b:0";
-  return "s:" + s;
-}
-
-const normName = (s: string) => s.replace(/^.*\[(.+)\]$/, "$1").replace(/[\s_.]/g, "").toLowerCase();
-
-export function compareTables(user: ResultTable, expected: ResultTable, opts: { ordered?: boolean; ignoreColumnNames?: boolean } = {}): { pass: boolean; message: string; details: string[] } {
-  const details: string[] = [];
-  if (!opts.ignoreColumnNames) {
-    const u = user.columns.map(normName);
-    const e = expected.columns.map(normName);
-    const missing = expected.columns.filter((_, i) => !u.includes(e[i]));
-    const extra = user.columns.filter((_, i) => !e.includes(u[i]));
-    if (missing.length || extra.length) {
-      if (missing.length) details.push(`Missing column${missing.length > 1 ? "s" : ""}: ${missing.join(", ")}`);
-      if (extra.length) details.push(`Unexpected column${extra.length > 1 ? "s" : ""}: ${extra.join(", ")}`);
-      return { pass: false, message: "The columns don't match yet.", details };
-    }
-  } else if (user.columns.length !== expected.columns.length) {
-    return { pass: false, message: `Expected ${expected.columns.length} column(s), got ${user.columns.length}.`, details };
-  }
-  // Reorder user columns to match the expected order.
-  const order = opts.ignoreColumnNames
-    ? expected.columns.map((_, i) => i)
-    : expected.columns.map((c) => user.columns.map(normName).indexOf(normName(c)));
-  const pick = (r: Cell[]) => order.map((i) => norm(r[i] ?? null)).join("\u0001");
-  const ur = user.rows.map(pick);
-  const er = expected.rows.map((r) => r.map((c) => norm(c)).join("\u0001"));
-  if (ur.length !== er.length) {
-    return { pass: false, message: `Expected ${er.length} row${er.length === 1 ? "" : "s"}, but your result has ${ur.length}.`, details };
-  }
-  if (opts.ordered) {
-    for (let i = 0; i < er.length; i++) {
-      if (ur[i] !== er[i]) {
-        return { pass: false, message: `Row ${i + 1} is different${ur.slice().sort().join() === er.slice().sort().join() ? " — the values are right but the order isn't" : ""}.`, details };
-      }
-    }
-  } else {
-    const a = [...ur].sort();
-    const b = [...er].sort();
-    for (let i = 0; i < a.length; i++) {
-      if (a[i] !== b[i]) {
-        const firstBad = er.findIndex((r) => !ur.includes(r));
-        return { pass: false, message: `Some values are different${firstBad >= 0 ? ` (first mismatch near expected row ${firstBad + 1})` : ""}.`, details };
-      }
-    }
-  }
-  if (expected.totalRow) {
-    const ut = user.totalRow ? pick(user.totalRow) : "";
-    const et = expected.totalRow.map((c) => norm(c)).join("\u0001");
-    if (ut !== et) return { pass: false, message: "Every row matches, but the Total row is different. Think about what filter context the total is evaluated in.", details };
-  }
-  return { pass: true, message: "Matches the expected result.", details };
+export function compareTables(
+  user: ResultTable,
+  expected: ResultTable,
+  opts: { ordered?: boolean; ignoreColumnNames?: boolean; lang?: Lang } = {},
+): { pass: boolean; message: string; details: string[]; tips: string[] } {
+  const d = diagnoseTables(user, expected, opts);
+  return { ...d, details: [...new Set(d.details)], tips: [...new Set(d.tips)] };
 }
 
 /** Keyword / function usage checks shared by all languages. */
@@ -166,33 +111,77 @@ export function usageProblems(lang: string, code: string, spec: CheckSpec): stri
     const re = new RegExp(`(^|[^A-Za-z0-9_])${kw.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}([^A-Za-z0-9_]|$)`, /^[a-z]/.test(kw) ? "" : "i");
     return re.test(stripped);
   };
-  for (const k of spec.mustUse ?? []) if (!has(k)) problems.push(`Use ${k} in your answer — that's the skill this exercise practises.`);
+  for (const k of spec.mustUse ?? []) if (!has(k)) problems.push(`Use ${k} in your answer: that's the skill this exercise practises.`);
   for (const k of spec.mustNotUse ?? []) if (has(k)) problems.push(`Try it without ${k} this time.`);
   return problems;
 }
 
+/** Signature help for the keywords an exercise requires but the answer doesn't use. */
+function usageTips(lang: string, code: string, spec: CheckSpec): string[] {
+  const tips: string[] = [];
+  for (const k of spec.mustUse ?? []) {
+    if (usageProblems(lang, code, { mustUse: [k] }).length === 0) continue;
+    const d = lookupFn(lang as Lang, k.replace(/\(.*$/, ""));
+    tips.push(d ? `\`${d.signature}\`: ${d.description}` : `Rewrite the part of your answer that does this job so it uses ${k}. The lesson's concept card shows the pattern.`);
+  }
+  return tips;
+}
+
 export function gradeOutputs(lang: string, code: string, user: RunOutput, expected: RunOutput, spec: CheckSpec, referenceCode: string): GradeResult {
-  if (!user.ok) return { pass: false, message: user.error ?? "Your code didn't run.", user, expected };
-  if (user.checkError) return { pass: false, message: user.checkError, user, expected };
+  if (!user.ok) return { pass: false, message: user.error ?? "Your code didn't run.", tips: user.tips ?? explainError(lang as Lang, user.error ?? "", code), user, expected };
+  if (user.checkError)
+    return {
+      pass: false,
+      message: user.checkError,
+      tips: ["The chart was drawn, but it doesn't meet the brief yet. Re-read the prompt for the chart type, colours, labels and title it asks for, then compare it with the picture of your result."],
+      user,
+      expected,
+    };
   const problems = usageProblems(lang, code, spec);
   if (spec.runOnly) {
-    if (problems.length) return { pass: false, message: problems[0], user, expected };
+    if (problems.length) return { pass: false, message: problems[0], tips: usageTips(lang, code, spec), user, expected };
     return { pass: true, message: spec.chartCheck ? "Your chart passes every check." : "Ran successfully.", user, expected };
   }
   if (!expected.ok) return { pass: false, message: "The reference solution failed to run (" + expected.error + "). This is a bug in the lesson.", user, expected };
   if (spec.output === "text") {
     const a = (user.text ?? "").trim().replace(/\s+/g, " ");
     const b = (expected.text ?? "").trim().replace(/\s+/g, " ");
-    if (a !== b) return { pass: false, message: "The printed output isn't what was expected.", user, expected };
+    if (a !== b) {
+      const ua = (user.text ?? "").trim().split("\n");
+      const eb = (expected.text ?? "").trim().split("\n");
+      const i = eb.findIndex((line, k) => line.trim().replace(/\s+/g, " ") !== (ua[k] ?? "").trim().replace(/\s+/g, " "));
+      const at = i < 0 ? ua.length : i;
+      return {
+        pass: false,
+        message: "The printed output isn't what was expected.",
+        details: [`Line ${at + 1} should be \`${eb[at] ?? "(nothing)"}\` but yours is \`${ua[at] ?? "(nothing)"}\`.`],
+        tips: ["Print exactly what the prompt asks for: the same text, spacing and number of decimals. Extra print() lines count too."],
+        user,
+        expected,
+      };
+    }
   } else {
     if (!user.table) {
       const v = spec.resultVar ?? "result";
-      return { pass: false, message: lang === "python" || lang === "r" ? `Store your answer in a variable called ${v}.` : "Your code didn't produce a table.", user, expected };
+      return {
+        pass: false,
+        message: lang === "python" || lang === "r" ? `Store your answer in a variable called ${v}.` : "Your code didn't produce a table.",
+        tips:
+          lang === "python"
+            ? [`End with ${v} = ... holding a DataFrame (or a Series/number). A value that's only printed isn't checked.`]
+            : lang === "r"
+              ? [`End with ${v} <- ... holding a data frame (or a vector/number). A value that's only printed isn't checked.`]
+              : lang === "sql"
+                ? ["The last statement has to be a SELECT: CREATE and other statements don't return rows."]
+                : ["Return a table: a query (EVALUATE ...) or a let ... in expression whose last step is a table."],
+        user,
+        expected,
+      };
     }
     const ordered = spec.ordered ?? /ORDER\s+BY|Table\.Sort|sort_values|order\(|arrange\(/i.test(referenceCode);
-    const c = compareTables(user.table, expected.table!, { ordered, ignoreColumnNames: spec.ignoreColumnNames });
-    if (!c.pass) return { pass: false, message: c.message, details: c.details, user, expected };
+    const c = compareTables(user.table, expected.table!, { ordered, ignoreColumnNames: spec.ignoreColumnNames, lang: lang as Lang });
+    if (!c.pass) return { pass: false, message: c.message, details: c.details, tips: c.tips, user, expected };
   }
-  if (problems.length) return { pass: false, message: `Right result! ${problems[0]}`, user, expected };
+  if (problems.length) return { pass: false, message: `Right result! ${problems[0]}`, tips: usageTips(lang, code, spec), user, expected };
   return { pass: true, message: "Correct!", user, expected };
 }

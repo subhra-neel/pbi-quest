@@ -6,8 +6,9 @@ import { COURSES, findExercise } from "@/content";
 import type { ExerciseWithId } from "@/content/types";
 import type { Lang } from "@/lib/engines/types";
 import { LessonPlayer } from "@/components/lesson-player";
-import { seededShuffle } from "@/components/exercises";
-import { dueLessons, markReviewed, useHydrated, useProgress } from "@/lib/store";
+import { seededShuffle } from "@/lib/shuffle";
+import { buildDailyTest, mistakesInScope } from "@/lib/scope";
+import { dueLessons, markReviewed, recordDaily, today, useHydrated, useProgress } from "@/lib/store";
 import { isLang } from "@/lib/langs";
 
 function ReviewInner() {
@@ -34,10 +35,22 @@ function ReviewInner() {
       const lang: Lang = (pool[0]?.id.split("-")[0] as Lang) ?? "dax";
       return { picked: pool, lang, reviewed };
     }
+    if (mode === "daily") {
+      const picked = buildDailyTest({
+        courses: COURSES,
+        done: p.lessons,
+        due: dueLessons({ lessons: p.lessons }),
+        mistakes: mistakesInScope(p.mistakes, p.lessons),
+        date: today(),
+        find: (id) => findExercise(id)?.exercise,
+      });
+      const lang: Lang = (picked[0]?.id.split("-")[0] as Lang) ?? "dax";
+      return { picked, lang, reviewed };
+    }
     if (mode === "mistakes") {
-      pool = Object.entries(p.mistakes)
-        .sort((a, b) => b[1].count - a[1].count)
-        .map(([id]) => findExercise(id)?.exercise)
+      // Only mistakes from finished lessons: the rest wait until that lesson is done.
+      pool = mistakesInScope(p.mistakes, p.lessons)
+        .map((id) => findExercise(id)?.exercise)
         .filter((e): e is ExerciseWithId => !!e && (!langParam || e.id.startsWith(langParam + "-")));
     } else {
       const courses = COURSES.filter((c) => !langParam || c.lang === langParam);
@@ -62,10 +75,10 @@ function ReviewInner() {
   if (active.picked.length === 0) {
     return (
       <main className="mx-auto flex min-h-dvh max-w-md flex-col items-center justify-center gap-4 px-4 text-center">
-        <h1 className="text-2xl font-bold">{mode === "mistakes" ? "No mistakes to fix" : mode === "due" ? "Nothing due for review" : "Nothing to practise yet"}</h1>
+        <h1 className="text-2xl font-bold">{mode === "mistakes" ? "No mistakes to fix" : mode === "due" ? "Nothing due for review" : mode === "daily" ? "No daily test yet" : "Nothing to practise yet"}</h1>
         <p className="text-muted">
           {mode === "mistakes"
-            ? "Every exercise you've missed has been corrected."
+            ? "Every exercise you've missed in a finished lesson has been corrected. Mistakes from a lesson you haven't finished show up here once you finish it."
             : mode === "due"
               ? "Lessons come back 2, 7, 21 and 60 days after you finish them. Check again tomorrow."
               : "Finish a lesson first — practice draws from lessons you've completed."}
@@ -83,10 +96,14 @@ function ReviewInner() {
 function MixedPlayer({ exercises, fallbackLang, mode, reviewed }: { exercises: ExerciseWithId[]; fallbackLang: Lang; mode: string; reviewed: string[] }) {
   const langs = new Set(exercises.map((e) => e.id.split("-")[0]));
   const lang = langs.size === 1 ? (exercises[0].id.split("-")[0] as Lang) : fallbackLang;
-  const title = mode === "mistakes" ? "Fix past mistakes" : mode === "code" ? "Hands-on drill" : mode === "due" ? "Due for review" : "Mixed review";
-  const onComplete = useCallback(() => {
-    if (reviewed.length) markReviewed(reviewed);
-  }, [reviewed]);
+  const title = mode === "mistakes" ? "Fix past mistakes" : mode === "code" ? "Hands-on drill" : mode === "due" ? "Due for review" : mode === "daily" ? "Daily test" : "Mixed review";
+  const onComplete = useCallback(
+    (score: { correct: number; total: number }) => {
+      if (reviewed.length) markReviewed(reviewed);
+      if (mode === "daily") recordDaily(score.correct, score.total);
+    },
+    [reviewed, mode],
+  );
   return <LessonPlayer lang={lang} lessonId={`practice-${mode}`} title={title} exercises={exercises} practice backHref="/practice" onComplete={onComplete} />;
 }
 

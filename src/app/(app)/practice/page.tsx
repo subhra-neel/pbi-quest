@@ -3,13 +3,15 @@ import Link from "next/link";
 import { COURSES } from "@/content";
 import { LangMark } from "@/components/lang-mark";
 import { IconFlame, IconHeart, IconPractice, IconTerminal, IconTrophy, IconX } from "@/components/icons";
+import { DailyCard } from "@/components/daily-card";
+import { EXAM_MIN_LESSONS, mistakesInScope } from "@/lib/scope";
 import { dueLessons, EXAM_PASS, useHydrated, useProgress } from "@/lib/store";
 
 export default function PracticePage() {
   const p = useProgress();
   const hydrated = useHydrated();
   const done = Object.keys(p.lessons).length;
-  const mistakes = Object.keys(p.mistakes).length;
+  const mistakes = mistakesInScope(p.mistakes, p.lessons).length;
   const due = hydrated ? dueLessons(p).length : 0;
   const card = "flex items-start gap-4 rounded-xl border border-line bg-surface p-5 hover:border-line-strong";
   return (
@@ -27,6 +29,7 @@ export default function PracticePage() {
         </div>
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
+          <DailyCard className="md:col-span-2" />
           <Link href="/review?mode=due" className={card}>
             <IconFlame size={26} className={`mt-0.5 ${due ? "text-[#f08c00]" : "text-muted"}`} />
             <div>
@@ -78,10 +81,19 @@ export default function PracticePage() {
       </section>
       <section>
         <h2 className="mb-1 text-xl font-bold">Checkpoint exams</h2>
-        <p className="mb-3 max-w-[60ch] text-sm text-muted">A timed test across a whole course, marked at the end, with the units to revisit. Pass mark {EXAM_PASS}%.</p>
+        <p className="mb-3 max-w-[60ch] text-sm text-muted">A timed test on the lessons you&rsquo;ve finished in a course, marked at the end, with the units to revisit. Opens after {EXAM_MIN_LESSONS} lessons. Pass mark {EXAM_PASS}%.</p>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
           {COURSES.map((c) => {
             const rec = hydrated ? p.exams?.[c.lang] : undefined;
+            const finished = c.units.flatMap((u) => u.lessons).filter((l) => p.lessons[l.id]).length;
+            if (!hydrated || finished < EXAM_MIN_LESSONS)
+              return (
+                <div key={c.lang} className="flex items-center gap-3 rounded-xl border border-line p-3 opacity-60" title={`Opens after ${EXAM_MIN_LESSONS} finished lessons`}>
+                  <LangMark lang={c.lang} size={30} />
+                  <span className="min-w-0 flex-1 font-medium">{c.short === "M" ? "M" : c.name}</span>
+                  <span className="text-xs text-muted tabular-nums">{hydrated ? `${finished}/${EXAM_MIN_LESSONS}` : ""}</span>
+                </div>
+              );
             return (
               <Link key={c.lang} href={`/exam/${c.lang}`} className="flex items-center gap-3 rounded-xl border border-line bg-surface p-3 hover:border-line-strong">
                 <LangMark lang={c.lang} size={30} />

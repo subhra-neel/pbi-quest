@@ -7,6 +7,8 @@ import { LangMark } from "@/components/lang-mark";
 import { CodeEditor } from "@/components/code-editor";
 import { MatrixTable } from "@/components/result-view";
 import { IconBolt, IconFlame, IconPractice } from "@/components/icons";
+import { DailyCard } from "@/components/daily-card";
+import { mistakesInScope } from "@/lib/scope";
 import { dueLessons, liveStreak, today, update, useHydrated, useProgress } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
 import { runDaxPure } from "@/lib/engines/pure";
@@ -24,7 +26,7 @@ export default function Home() {
   const lastProgress = courseProgress(last, p);
   const todayXp = p.activity[today()] ?? 0;
   const goal = p.settings.dailyGoal;
-  const mistakes = Object.keys(p.mistakes).length;
+  const mistakes = mistakesInScope(p.mistakes, p.lessons).length;
   const due = hydrated ? dueLessons(p).length : 0;
 
   return (
@@ -71,6 +73,8 @@ export default function Home() {
           </div>
         </section>
       )}
+
+      {!isNew && <DailyCard />}
 
       {!isNew && due > 0 && (
         <Link href="/review?mode=due" className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4 hover:border-line-strong">

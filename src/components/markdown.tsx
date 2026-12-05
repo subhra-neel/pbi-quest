@@ -34,7 +34,7 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
 export function inline(s: string): ReactNode {
   const parts = s.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
   return parts.map((p, i) => {
-    if (p.startsWith("`") && p.endsWith("`")) return <code key={i}>{p.slice(1, -1)}</code>;
+    if (p.startsWith("`") && p.endsWith("`")) return <code key={i} className={p.length > 40 ? "code-long" : undefined}>{p.slice(1, -1)}</code>;
     if (p.startsWith("**") && p.endsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>;
     return <Fragment key={i}>{p}</Fragment>;
   });

@@ -85,7 +85,7 @@ export const sqlChainingUnits = [
         1,
         "AND binds tighter than OR. Bracket mixed conditions so the meaning is obvious to the database and to the next person reading it.",
       ),
-      fill("Keep only these two categories.", "WHERE p.Category ___ ('Bikes', 'Clothing')", ["IN"], "IN tests membership in a list; NOT IN excludes the list.", ["IN", "LIKE", "BETWEEN", "="]),
+      fill("Keep only these two categories.", "WHERE p.Category ___ ('Bikes', 'Clothing')", ["IN"], "IN tests membership in a list, so it's a shorter, safer way to write p.Category = 'Bikes' OR p.Category = 'Clothing' (no AND/OR bracket traps). NOT IN excludes the list, but beware NULLs in a NOT IN subquery.", ["IN", "LIKE", "BETWEEN", "="]),
     ]),
     lesson("NULLs in filters", [
       concept(

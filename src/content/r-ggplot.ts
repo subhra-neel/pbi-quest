@@ -102,7 +102,7 @@ export const rGgplotUnits = [
         },
         hints: ["geom_text(aes(label = scales::comma(Revenue)), hjust = -0.1, size = 3.5)", "theme(panel.grid = element_blank(), axis.text.x = element_blank()) goes after theme_minimal().", "scale_x_continuous(expand = expansion(mult = c(0, 0.15))) leaves room for the labels."],
       }),
-      fill("Remove every gridline.", "theme(panel.grid = ___())", ["element_blank"], "element_blank() removes a theme element entirely.", ["element_blank", "element_line", "element_none", "blank_element"]),
+      fill("Remove every gridline.", "theme(panel.grid = ___())", ["element_blank"], "element_blank() removes a theme element entirely: no line, no space reserved. Setting panel.grid removes major and minor gridlines together, which is a quick way to declutter a chart that already has data labels.", ["element_blank", "element_line", "element_none", "blank_element"]),
     ]),
     lesson("Business charts with ggplot2", [
       concept(

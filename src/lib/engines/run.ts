@@ -6,6 +6,7 @@
  */
 import type { CheckSpec, GradeResult, Lang, ResultTable, RunOutput } from "./types";
 import { gradeOutputs, runDaxPure, runMPure, toCell } from "./pure";
+import { explainError } from "./feedback";
 import { createDatabase, friendlySqlError, runSqlOn, type SqlStatic } from "./sql/core";
 import { TABLES } from "@/lib/data/model";
 import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rPackagesFor, rSetupCode, tableCsv } from "./r-scripts";
@@ -37,13 +38,14 @@ export async function runCode(lang: Lang, code: string, spec: CheckSpec = {}): P
     out = { ok: false, error: (e as Error).message };
   }
   out.ms = Math.round(performance.now() - t0);
+  if (!out.ok && out.error && !out.tips) out.tips = explainError(lang, out.error, code);
   return out;
 }
 
 /** Run the learner's code and the reference solution, then compare. */
 export async function gradeCode(lang: Lang, code: string, reference: string, spec: CheckSpec = {}): Promise<GradeResult> {
   const user = await runCode(lang, code, spec);
-  if (!user.ok) return { pass: false, message: user.error ?? "Your code didn't run.", user };
+  if (!user.ok) return { pass: false, message: user.error ?? "Your code didn't run.", tips: user.tips, user };
   const expected = spec.runOnly ? { ok: true } : await runCode(lang, reference, spec);
   return gradeOutputs(lang, code, user, expected, spec, reference);
 }

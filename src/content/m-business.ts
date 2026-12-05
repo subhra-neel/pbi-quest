@@ -101,7 +101,7 @@ export const mBusinessUnits = [
         hints: ['Group by {"Year", "Activity"}.'],
       }),
       arrange("Arrange the steps of a budget-vs-actual query.", ["Filter the year", "Add MonthStart", "Group by month and account", "Merge with Budget", "Add Variance"], ["Unpivot the budget"], "Filter and aggregate first; merge once both sides are at the same grain."),
-      fill("Complete the test for an unpaid invoice.", "Table.SelectRows(Invoices, each [PaidDate] ___ ___)", ["=", "null"], "Blank cells are null in M; compare with = null.", ["=", "<>", "null", "\"\"", "0"]),
+      fill("Complete the test for an unpaid invoice.", "Table.SelectRows(Invoices, each [PaidDate] ___ ___)", ["=", "null"], "An empty cell is null in M, and you test for it with = null (or <> null for the opposite). Unlike SQL, M's = works with null, so each [PaidDate] = null keeps the unpaid invoices.", ["=", "<>", "null", "\"\"", "0"]),
     ]),
   ]),
 ];

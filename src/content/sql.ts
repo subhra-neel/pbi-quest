@@ -34,7 +34,7 @@ export const sql = buildCourse(
           solution: "SELECT * FROM Product;",
           hints: ["SELECT * FROM ..."],
         }),
-        mcq("Which clause names the table?", ["SELECT", "FROM", "WHERE", "ORDER BY"], 1, "FROM tells the database where to read."),
+        mcq("Which clause names the table?", ["SELECT", "FROM", "WHERE", "ORDER BY"], 1, "FROM names the table to read from; SELECT then picks which columns to show. Think of FROM as choosing the filing cabinet and SELECT as choosing which folders to take out."),
         concept("Calculated columns & aliases", "You can compute in SELECT and name the result with `AS`: `SELECT OrderID, Quantity * UnitPrice AS Revenue FROM Sales;`", {
           code: "SELECT OrderID, Quantity * UnitPrice AS Revenue\nFROM Sales;",
         }),
@@ -69,7 +69,7 @@ export const sql = buildCourse(
           solution: "SELECT OrderID, OrderDate, Quantity\nFROM Sales\nWHERE OrderDate BETWEEN '2024-03-01' AND '2024-03-31';",
           hints: ["BETWEEN '2024-03-01' AND '2024-03-31' (inclusive)."],
         }),
-        mcq("Which finds products whose name contains 'Bike'?", ["WHERE Product = 'Bike'", "WHERE Product LIKE '%Bike%'", "WHERE Product IN 'Bike'", "WHERE Product CONTAINS 'Bike'"], 1, "% is a wildcard for any characters."),
+        mcq("Which finds products whose name contains 'Bike'?", ["WHERE Product = 'Bike'", "WHERE Product LIKE '%Bike%'", "WHERE Product IN 'Bike'", "WHERE Product CONTAINS 'Bike'"], 1, "In LIKE, % stands for any run of characters (including none), so '%Bike%' matches 'Bike' anywhere in the name. '%Bike' only matches names ending in Bike, and _ matches exactly one character."),
       ]),
       lesson("Sorting and TOP", [
         concept("ORDER BY and TOP", "`ORDER BY col DESC` sorts. In SQL Server, `SELECT TOP 5 …` returns the first 5 rows (other databases use `LIMIT 5`). This practice engine accepts both.", {
@@ -87,7 +87,7 @@ export const sql = buildCourse(
           solution: "SELECT * FROM Customer\nORDER BY Country, Customer;",
           hints: ["List both columns in ORDER BY."],
         }),
-        arrange("Put the clauses in the order SQL requires.", ["SELECT Product", "FROM Product", "WHERE UnitPrice > 50", "ORDER BY UnitPrice"], ["GROUP BY Product"], "SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY."),
+        arrange("Put the clauses in the order SQL requires.", ["SELECT Product", "FROM Product", "WHERE UnitPrice > 50", "ORDER BY UnitPrice"], ["GROUP BY Product"], "SQL clauses must be written in this order: SELECT → FROM → WHERE → GROUP BY → HAVING → ORDER BY. The database runs them in a different order (FROM, then WHERE, then GROUP BY, HAVING, SELECT and finally ORDER BY), which is why a SELECT alias can be used in ORDER BY but not in WHERE."),
       ]),
     ]),
     unit("Aggregation", "Summarise with GROUP BY and filter groups with HAVING.", [
@@ -148,7 +148,7 @@ export const sql = buildCourse(
           solution: "SELECT CustomerKey, COUNT(*) AS Lines\nFROM Sales\nWHERE Channel = 'Online'\nGROUP BY CustomerKey\nHAVING COUNT(*) >= 20;",
           hints: ["WHERE for the channel, HAVING for the count."],
         }),
-        fill("Complete.", "SELECT Channel, AVG(Quantity) AS AvgQty\nFROM Sales\n___ Channel\n___ AVG(Quantity) > 2;", ["GROUP BY", "HAVING"], "GROUP BY makes groups; HAVING filters them.", ["GROUP BY", "HAVING", "WHERE", "ORDER BY"]),
+        fill("Complete.", "SELECT Channel, AVG(Quantity) AS AvgQty\nFROM Sales\n___ Channel\n___ AVG(Quantity) > 2;", ["GROUP BY", "HAVING"], "GROUP BY Channel makes one group per channel; HAVING then keeps only groups whose average is above 2. WHERE couldn't do this because it runs before grouping, when the averages don't exist yet.", ["GROUP BY", "HAVING", "WHERE", "ORDER BY"]),
       ]),
     ]),
     unit("Joins", "Combine tables on keys — the SQL version of relationships and merges.", [
@@ -289,7 +289,7 @@ export const sql = buildCourse(
           check: { mustUse: ["WITH"] },
           hints: ["Define the CTE, then join it to Product."],
         }),
-        mcq("Main benefit of a CTE over a nested subquery?", ["It's always faster", "Readability: you name each step and read top to bottom", "It stores data permanently", "It's required for joins"], 1, "Performance is usually the same; clarity is the win."),
+        mcq("Main benefit of a CTE over a nested subquery?", ["It's always faster", "Readability: you name each step and read top to bottom", "It stores data permanently", "It's required for joins"], 1, "The database usually runs a CTE and the equivalent subquery the same way, so speed is rarely the reason. The win is clarity: each step has a name and you read top to bottom, like Applied Steps in Power Query, instead of from the innermost bracket outwards."),
       ]),
     ]),
     unit("Window functions", "Rankings, running totals and comparisons without collapsing rows.", [
@@ -366,7 +366,7 @@ export const sql = buildCourse(
           solution: "SELECT c.Customer, c.Country, MIN(s.OrderDate) AS FirstOrder\nFROM Customer c\nJOIN Sales s ON s.CustomerKey = c.CustomerKey\nGROUP BY c.Customer, c.Country\nORDER BY FirstOrder;",
           hints: ["MIN(s.OrderDate) per customer."],
         }),
-        fill("A star schema has ___ tables (numbers, keys) surrounded by ___ tables (descriptions).", "___ / ___", ["fact", "dimension"], "Facts hold events; dimensions describe them.", ["fact", "dimension", "bridge", "staging"]),
+        fill("A star schema has ___ tables (numbers, keys) surrounded by ___ tables (descriptions).", "___ / ___", ["fact", "dimension"], "Fact tables hold events (one row per sale, with numbers and keys); dimension tables describe the who, what and when (Product, Customer, Date). Filters flow from the dimensions to the fact, the star shape Power BI is built for.", ["fact", "dimension", "bridge", "staging"]),
       ]),
     ]),
     ...sqlBusinessUnits,

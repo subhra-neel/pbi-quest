@@ -40,7 +40,7 @@ export const dax = buildCourse(
           1,
           "Every cell is its own evaluation. 4 categories + 1 total = 5 evaluations.",
         ),
-        fill("Complete the measure that adds up all quantities.", "Total Quantity = ___(Sales[___])", ["SUM", "Quantity"], "SUM takes one column and adds up its visible values.", ["SUM", "COUNT", "Quantity", "Sales", "OrderID"]),
+        fill("Complete the measure that adds up all quantities.", "Total Quantity = ___(Sales[___])", ["SUM", "Quantity"], "SUM takes one column and adds up the values that are visible in the current filter context, so the same measure gives a different total on each row of a visual. To add up an expression (like Quantity \u00d7 Price) you need the iterator SUMX instead.", ["SUM", "COUNT", "Quantity", "Sales", "OrderID"]),
         code({
           prompt: "Create a measure named **Total Quantity** that sums Sales[Quantity]. It will be shown by Product[Category].",
           starter: "Total Quantity = ",
@@ -228,7 +228,7 @@ export const dax = buildCourse(
           check: col("Product[Band]", { mustUse: ["SWITCH"] }),
           hints: ["Order matters: test the highest band first.", "The last argument is the 'else' value."],
         }),
-        fill("Complete: orders of 3 or more units are 'Bulk'.", 'Sales[Order Type] = ___(Sales[Quantity] ___ 3, "Bulk", "Single")', ["IF", ">="], "IF(condition, value_if_true, value_if_false).", ["IF", "SWITCH", ">=", "=", "<"]),
+        fill("Complete: orders of 3 or more units are 'Bulk'.", 'Sales[Order Type] = ___(Sales[Quantity] ___ 3, "Bulk", "Single")', ["IF", ">="], "IF(condition, value_if_true, value_if_false). The condition here is Sales[Quantity] >= 3. Use >= (not >) because exactly 3 units counts as Bulk.", ["IF", "SWITCH", ">=", "=", "<"]),
       ]),
     ]),
 
@@ -275,7 +275,7 @@ export const dax = buildCourse(
           check: by(["Margin"], ["Product[Category]"]),
           hints: ["Margin = [Total Sales] - [Total Cost]"],
         }),
-        mcq("Which category has the highest margin?", ["Bikes", "Accessories", "Clothing", "Components"], 0, "Bikes sell few units but each carries hundreds in margin."),
+        mcq("Which category has the highest margin?", ["Bikes", "Accessories", "Clothing", "Components"], 0, "Bikes sell far fewer units than accessories, but each one carries hundreds in margin (price minus cost), so they lead in total margin. Volume and value are different stories: always check which one a question asks about."),
       ]),
       lesson("MAXX, AVERAGEX, COUNTX", [
         match("Match the iterator to its job.", [
@@ -322,7 +322,7 @@ export const dax = buildCourse(
           "A visual has Product[Color] on rows and a slicer Year = 2024. In the 'Red' cell, which Sales rows does Total Sales see?",
           ["All rows", "Red products only", "2024 rows only", "Rows that are Red AND in 2024"],
           3,
-          "All active filters intersect.",
+          "Every active filter (the row, the slicer, any page or visual filter) applies at once, and they combine with AND. The cell only sees Sales rows that are Red and in 2024, like a shop assistant handed several conditions on one slip.",
         ),
         mcq(
           "Does a filter on Sales[Channel] = \"Online\" filter the Product table?",
@@ -391,7 +391,7 @@ export const dax = buildCourse(
           "With Product[Color] on rows, which measure shows a value only on the Red row?",
           ['CALCULATE([Total Sales], Product[Color] = "Red")', 'CALCULATE([Total Sales], KEEPFILTERS(Product[Color] = "Red"))', "Both", "Neither"],
           1,
-          "The plain version shows red sales on every row.",
+          "A plain CALCULATE filter on Product[Color] replaces the row's colour filter, so every row shows red sales. KEEPFILTERS intersects with the row instead: only the Red row survives, and the other rows go blank.",
         ),
       ]),
     ]),
@@ -414,7 +414,7 @@ export const dax = buildCourse(
           check: by(["% of Total"], ["Product[Category]"], { mustUse: ["ALL"] }),
           hints: ["Denominator: CALCULATE([Total Sales], ALL(Product))"],
         }),
-        mcq("What does % of Total show on the Total row?", ["0%", "100%", "BLANK", "25%"], 1, "Numerator and denominator are both the grand total."),
+        mcq("What does % of Total show on the Total row?", ["0%", "100%", "BLANK", "25%"], 1, "On the Total row there's no colour (or category) filter, so the numerator is the grand total, and so is the denominator (which uses ALL). Grand total \u00f7 grand total = 100%, a quick sanity check for any % of total measure."),
         code({
           prompt: "Create **% of Channel Total** = share of all sales across channels. Shown by Sales[Channel]. Remove filters only from Sales[Channel].",
           starter: `${TS}\n% of Channel Total = `,
@@ -580,7 +580,7 @@ export const dax = buildCourse(
         concept("BLANK is not zero", "BLANK means 'no value'. BLANK + 5 = 5, but BLANK × 5 = BLANK. Visuals hide rows where every measure is BLANK. Use `COALESCE([Total Sales], 0)` to show zeros — but think twice: it makes every product (even unsold ones) appear.", {
           code: `${TS}\nSales or Zero = COALESCE([Total Sales], 0)`,
         }),
-        mcq("What is BLANK() + 10 in DAX?", ["BLANK", "10", "Error", "0"], 1, "Addition treats BLANK as 0; multiplication keeps BLANK."),
+        mcq("What is BLANK() + 10 in DAX?", ["BLANK", "10", "Error", "0"], 1, "In addition and subtraction DAX treats BLANK as 0, so BLANK() + 10 = 10. Multiplication and division keep BLANK (BLANK() * 10 is BLANK), which is why a blank sales row stays empty instead of showing 0."),
         code({
           prompt: "Create **Sales or Zero** = Total Sales, but 0 instead of BLANK. Shown by Product[Product] — Kickstand now appears with 0.",
           starter: `${TS}\nSales or Zero = `,
@@ -716,7 +716,7 @@ export const dax = buildCourse(
           check: by(["Product Rank"], ["Product[Product]"], { mustUse: ["RANKX"] }),
           hints: ["IF(HASONEVALUE(Product[Product]), RANKX(ALL(Product[Product]), [Total Sales]))"],
         }),
-        mcq("Why does RANKX(VALUES(Product[Product]), [Total Sales]) give 1 on every row?", ["VALUES only sees the current product, so it's ranked against itself", "RANKX is broken", "Because of BLANK", "It sorts ascending"], 0, "Rank against ALL(...) or ALLSELECTED(...)."),
+        mcq("Why does RANKX(VALUES(Product[Product]), [Total Sales]) give 1 on every row?", ["VALUES only sees the current product, so it's ranked against itself", "RANKX is broken", "Because of BLANK", "It sorts ascending"], 0, "Inside each row of the visual, VALUES(Product[Product]) contains just that one product, so it's ranked against a list of one and always comes 1st. Rank against ALL(Product[Product]) (every product) or ALLSELECTED (those the slicers allow)."),
         code({
           prompt: "Create **Customer Rank** among all customers, blank on total. Shown by Customer[Customer].",
           starter: `${TS}\nCustomer Rank = `,
@@ -803,8 +803,8 @@ export const dax = buildCourse(
           check: query({ mustUse: ["TOPN"] }),
           hints: ["TOPN(5, ADDCOLUMNS(VALUES(Product[Product]), \"Sales\", [Total Sales]), [Sales], DESC)"],
         }),
-        fill("Complete the query header.", "___\n    MEASURE Sales[Qty] = SUM(Sales[Quantity])\n___\n    ROW(\"Total Qty\", [Qty])", ["DEFINE", "EVALUATE"], "DEFINE comes first, then EVALUATE.", ["DEFINE", "EVALUATE", "RETURN", "VAR"]),
-        mcq("Which function does a Power BI table visual generate under the hood?", ["SUMMARIZE", "SUMMARIZECOLUMNS", "GROUPBY", "ADDCOLUMNS"], 1, "Use Performance Analyzer → Copy query to see it."),
+        fill("Complete the query header.", "___\n    MEASURE Sales[Qty] = SUM(Sales[Quantity])\n___\n    ROW(\"Total Qty\", [Qty])", ["DEFINE", "EVALUATE"], "A DAX query starts with DEFINE (query-scoped measures and variables you want to test), then EVALUATE returns the table. Like a recipe: list the ingredients you'll prepare, then serve the dish.", ["DEFINE", "EVALUATE", "RETURN", "VAR"]),
+        mcq("Which function does a Power BI table visual generate under the hood?", ["SUMMARIZE", "SUMMARIZECOLUMNS", "GROUPBY", "ADDCOLUMNS"], 1, "Table and matrix visuals send a SUMMARIZECOLUMNS query: group-by columns, filters, then the measures. In Power BI Desktop, Performance Analyzer → Copy query shows the exact query, which you can paste into the DAX query view to debug."),
       ]),
     ]),
     ...daxBusinessUnits,

@@ -37,7 +37,7 @@ export const r = buildCourse(
           check: { dataset: "Sales" },
           hints: ["nrow()"],
         }),
-        mcq("What does `dataset$Quantity` return?", ["A data.frame", "The Quantity column as a vector", "The column name", "The first value"], 1, "$ pulls one column out as a vector."),
+        mcq("What does `dataset$Quantity` return?", ["A data.frame", "The Quantity column as a vector", "The column name", "The first value"], 1, "dataset$Quantity pulls one column out of the data frame as a plain vector of numbers, ready for sum(), mean() or a chart. dataset[\"Quantity\"] would instead return a one-column data frame."),
         code({
           prompt: "Set `result` to the total of the Quantity column.",
           starter: "result <- ",
@@ -72,7 +72,7 @@ export const r = buildCourse(
           check: { dataset: "Product", mustUse: ["subset"] },
           hints: ['subset(data, condition, select = c(col1, col2))'],
         }),
-        fill("Keep rows where Country is India or UK.", 'result <- Customer[Customer$Country ___ c("India", "UK"), ]', ["%in%"], "%in% tests membership in a vector.", ["%in%", "==", "in", "%like%"]),
+        fill("Keep rows where Country is India or UK.", 'result <- Customer[Customer$Country ___ c("India", "UK"), ]', ["%in%"], "%in% checks each value against a list and returns TRUE or FALSE, like SQL's IN. Customer$Country == c(\"India\", \"UK\") looks similar but compares position by position, which silently gives wrong rows.", ["%in%", "==", "in", "%like%"]),
       ]),
     ]),
     unit("New columns & conditions", "Compute and classify.", [
@@ -178,7 +178,7 @@ export const r = buildCourse(
           check: { dataset: "Sales", ordered: true },
           hints: ["q[order(q$Quantity, decreasing = TRUE), ]"],
         }),
-        arrange("Sort customers by Country, then name.", ["result <-", "Customer[", "order(Customer$Country, Customer$Customer)", ", ]"], ["decreasing = TRUE", "sort("], "order() takes several keys for tie-breaking."),
+        arrange("Sort customers by Country, then name.", ["result <-", "Customer[", "order(Customer$Country, Customer$Customer)", ", ]"], ["decreasing = TRUE", "sort("], "order() returns the row positions in sorted order; putting it before the comma in df[ , ] reorders the rows. With two keys, the second (Customer) only breaks ties within the first (Country), like sorting a phone book by city, then by name."),
       ]),
     ]),
     unit("Merging & dates", "Join data frames and work with dates.", [

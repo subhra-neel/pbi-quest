@@ -21,6 +21,8 @@ export interface RunOutput {
   image?: string;
   /** Why the chart (or other post-run check) failed, if it did. */
   checkError?: string;
+  /** Plain-language causes and fixes for an error. */
+  tips?: string[];
   ms?: number;
 }
 
@@ -59,6 +61,8 @@ export interface GradeResult {
   pass: boolean;
   message: string;
   details?: string[];
+  /** What usually causes this and what to try. */
+  tips?: string[];
   user?: RunOutput;
   expected?: RunOutput;
 }

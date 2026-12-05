@@ -159,7 +159,7 @@ export const rVisualUnits = [
         ["border = NA", "No outline on bars"],
         ["xpd = TRUE", "Let labels spill past the plot area"],
       ]),
-      fill("Write 29160 as 29,160.", 'format(29160, ___ = ",")', ["big.mark"], "big.mark sets the thousands separator.", ["big.mark", "sep", "decimal.mark", "nsmall"]),
+      fill("Write 29160 as 29,160.", 'format(29160, ___ = ",")', ["big.mark"], "format(29160, big.mark = \",\") inserts the separator every three digits, giving \"29,160\". The result is text, so format numbers only for labels, after any calculations.", ["big.mark", "sep", "decimal.mark", "nsmall"]),
       mcq(
         "Your R visual looks fine in Power BI Desktop. Which package is the usual next step for polished R visuals, supported in the Power BI service too?",
         ["ggplot2", "shiny", "plotly only", "tcltk"],

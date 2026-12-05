@@ -9,6 +9,7 @@ import { IconBolt, IconCheck, IconFlame, IconHeart, IconTrophy, IconX } from "./
 import { ACHIEVEMENTS, clearMistake, completeLesson, loseHeart, recordMistake, refillHearts, nextHeartIn, useHydrated, useProgress, type Reward } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
 import { inline } from "./markdown";
+import { FeedbackDetails } from "./feedback-view";
 
 type Phase = "answering" | "checking" | "correct" | "wrong";
 
@@ -32,8 +33,8 @@ export function LessonPlayer({
   nextHref?: string;
   /** Header label; defaults to the course language (or "Practice"). */
   label?: string;
-  /** Called once when the session finishes (e.g. to reschedule reviewed lessons). */
-  onComplete?: () => void;
+  /** Called once when the session finishes (e.g. to reschedule reviewed lessons), with the first-try score. */
+  onComplete?: (score: { correct: number; total: number }) => void;
 }) {
   const progress = useProgress();
   const hydrated = useHydrated();
@@ -65,7 +66,8 @@ export function LessonPlayer({
   const goNext = useCallback(() => {
     if (pos + 1 >= queue.length) {
       setReward(completeLesson({ lessonId, mistakes, codeSolved: solved, practice }));
-      onComplete?.();
+      const scored = exercises.filter((e) => e.type !== "concept").length;
+      onComplete?.({ correct: scored - failedOnce.current.size, total: scored });
       return;
     }
     setPos(pos + 1);
@@ -73,7 +75,7 @@ export function LessonPlayer({
     setOutcome(null);
     setAttempt((a) => a + 1);
     window.scrollTo({ top: 0 });
-  }, [pos, queue.length, lessonId, mistakes, solved, practice, onComplete]);
+  }, [pos, queue.length, lessonId, mistakes, solved, practice, onComplete, exercises]);
 
   const check = useCallback(async () => {
     if (!checkRef.current || phase !== "answering") return;
@@ -193,11 +195,7 @@ export function LessonPlayer({
                   <div className="min-w-0">
                     <div className="font-display text-lg font-bold text-bad">{current.type === "code" ? "Not yet" : "Not quite"}</div>
                     {outcome?.message && <p className="max-w-[70ch] whitespace-pre-wrap text-[14.5px] prose-lite">{inline(outcome.message)}</p>}
-                    {outcome?.details?.map((d, i) => (
-                      <p key={i} className="text-[13.5px] text-muted">
-                        {d}
-                      </p>
-                    ))}
+                    <FeedbackDetails details={outcome?.details} tips={outcome?.tips} className="mt-1.5" />
                   </div>
                 </div>
               )}

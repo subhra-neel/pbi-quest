@@ -110,7 +110,7 @@ export const pythonBusinessUnits = [
         ["merge(how=\"left\")", "Budget next to actual"],
         ["dt.to_period(\"M\")", "Roll dates up to months"],
       ]),
-      fill("Unpaid invoices have a missing PaidDate.", 'dataset[dataset["PaidDate"].___()]', ["isna"], "Missing datetimes are NaT; isna() finds them.", ["isna", "notna", "isnull_", "empty"]),
+      fill("Unpaid invoices have a missing PaidDate.", 'dataset[dataset["PaidDate"].___()]', ["isna"], "A missing date is NaT (\"not a time\"), pandas' version of null for dates. You can't find it with == None; .isna() returns True for NaT/NaN, and .notna() gives the opposite.", ["isna", "notna", "isnull_", "empty"]),
     ]),
   ]),
 ];

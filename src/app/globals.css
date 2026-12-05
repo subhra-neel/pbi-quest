@@ -158,6 +158,11 @@ kbd {
   border-radius: 5px;
   white-space: nowrap;
 }
+/* Long code (a whole line in a hint) wraps instead of running off the panel. */
+.prose-lite code.code-long {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .prose-lite strong {
   font-weight: 650;
 }

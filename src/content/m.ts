@@ -23,7 +23,7 @@ export const m = buildCourse(
           },
         ),
         mcq("In `let A = 1, B = A + 1, C = B * 10 in B`, what does the query return?", ["1", "2", "20", "An error"], 1, "Only the expression after `in` is returned. C is defined but never used — M is lazy, so it isn't even calculated."),
-        fill("Complete the skeleton.", "___\n    Source = Product\n___\n    Source", ["let", "in"], "Every query is let … in.", ["let", "in", "return", "begin"]),
+        fill("Complete the skeleton.", "___\n    Source = Product\n___\n    Source", ["let", "in"], "Every Power Query query is a let … in expression: let lists the named steps (the Applied Steps pane), in says which step is the result. Steps are separated by commas, with no comma after the last one.", ["let", "in", "return", "begin"]),
         code({
           prompt: "Return the **Product** table unchanged, using a step named Source.",
           starter: "let\n    Source = \nin\n    Source",
@@ -58,7 +58,7 @@ export const m = buildCourse(
           solution: "let\n    Source = Sales,\n    Total = List.Sum(Source[Quantity])\nin\n    Total",
           hints: ["List.Sum(list)"],
         }),
-        mcq("Positions in M lists start at…", ["0", "1", "It depends on the list", "-1"], 0, "MyList{0} is the first item."),
+        mcq("Positions in M lists start at…", ["0", "1", "It depends on the list", "-1"], 0, "M counts positions from 0, so MyList{0} is the first item and MyList{2} is the third. Excel and DAX count from 1, so this one is easy to mix up."),
       ]),
     ]),
 
@@ -86,7 +86,7 @@ export const m = buildCourse(
           solution: "let\n    Source = Sales,\n    Filtered = Table.SelectRows(Source, each [Quantity] >= 4 and [Discount] > 0)\nin\n    Filtered",
           hints: ["Use `and` between the two conditions."],
         }),
-        mcq('Which keeps products that are **not** Black?', ['each [Color] != "Black"', 'each [Color] <> "Black"', 'each not [Color] == "Black"', 'each [Color] =/= "Black"'], 1, "M uses <> for 'not equal' (like Excel), and = for equality."),
+        mcq('Which keeps products that are **not** Black?', ['each [Color] != "Black"', 'each [Color] <> "Black"', 'each not [Color] == "Black"', 'each [Color] =/= "Black"'], 1, "M uses <> for 'not equal' (like Excel) and a single = for equal. There's no != or ==. Remember also that text comparisons are case-sensitive: \"black\" <> \"Black\"."),
         code({
           prompt: "Keep Customer rows whose Country is \"India\" or \"UK\".",
           starter: "let\n    Source = Customer,\n    Kept = \nin\n    Kept",
@@ -159,7 +159,7 @@ export const m = buildCourse(
           solution: 'let\n    Source = Product,\n    Added = Table.AddColumn(Source, "Margin", each [UnitPrice] - [UnitCost], type number),\n    Kept = Table.SelectColumns(Added, {"Product", "Margin"})\nin\n    Kept',
           hints: ["Two steps: AddColumn, then SelectColumns."],
         }),
-        mcq('What does `"ID-" & [ProductKey]` do when ProductKey is a number?', ["ID-1", "An error — & joins text, so convert first", "1", "null"], 1, "Use \"ID-\" & Text.From([ProductKey])."),
+        mcq('What does `"ID-" & [ProductKey]` do when ProductKey is a number?', ["ID-1", "An error — & joins text, so convert first", "1", "null"], 1, "& only joins text to text, and M never converts types silently, so a number causes an error. Convert first: \"ID-\" & Text.From([ProductKey]). (Use Number.From for the opposite direction.)"),
         code({
           prompt: 'Add **Label** to Product = Category & ": " & Product, e.g. "Bikes: Road Bike". Keep only Label.',
           starter: "let\n    Source = Product,\n    Added = ,\n    Kept = \nin\n    Kept",
@@ -183,7 +183,7 @@ export const m = buildCourse(
           solution: 'let\n    Source = Product,\n    Added = Table.AddColumn(Source, "Band", each if [UnitPrice] >= 500 then "Premium" else if [UnitPrice] >= 50 then "Mid" else "Budget", type text),\n    Kept = Table.SelectColumns(Added, {"Product", "Band"})\nin\n    Kept',
           hints: ["Use else if for the middle band."],
         }),
-        fill("Complete the conditional.", '___ [Discount] > 0 ___ "Discounted" ___ "Full price"', ["if", "then", "else"], "M uses if … then … else.", ["if", "then", "else", "when", "?", ":"]),
+        fill("Complete the conditional.", '___ [Discount] > 0 ___ "Discounted" ___ "Full price"', ["if", "then", "else"], "M's conditional is if … then … else, in lower case, and the else part is always required. Inside Table.AddColumn it goes after each: each if [Discount] > 0 then \"Discounted\" else \"Full price\".", ["if", "then", "else", "when", "?", ":"]),
       ]),
       lesson("Transforming existing columns", [
         concept("TransformColumns and types", "`Table.TransformColumns(t, {{\"Col\", each Text.Upper(_), type text}})` replaces a column's values in place. Here `_` is the cell value itself. `Table.TransformColumnTypes(t, {{\"Col\", type number}})` changes data types.", {
@@ -232,7 +232,7 @@ export const m = buildCourse(
           solution: 'let\n    Source = RawOrders,\n    Fixed = Table.TransformColumns(Source, {{"Status", Text.Proper, type text}})\nin\n    Fixed',
           hints: ["Text.Proper can be passed directly — no each needed."],
         }),
-        mcq('What does Text.Trim("  so-501 ") return?', ['"so-501"', '"  so-501"', '"so-501 "', '"SO-501"'], 0, "Trim removes leading and trailing whitespace only."),
+        mcq('What does Text.Trim("  so-501 ") return?', ['"so-501"', '"  so-501"', '"so-501 "', '"SO-501"'], 0, "Text.Trim removes spaces from the start and end only. Spaces inside the text and the capitals stay as they are, so add Text.Upper or Text.Proper if you also need consistent case."),
       ]),
       lesson("Gaps and bad values", [
         concept("Fill down & replace", "`Table.FillDown(t, {\"Region\"})` copies the last non-null value into the nulls below it. `Table.ReplaceValue(t, \"n/a\", \"\", Replacer.ReplaceValue, {\"Amount\"})` swaps exact values.", {
@@ -386,7 +386,7 @@ export const m = buildCourse(
           check: { mustUse: ["Table.Combine"] },
           hints: ["Table.Combine({India, Germany})"],
         }),
-        mcq("You append two tables whose columns are named Qty and Quantity. What happens?", ["They're matched by position", "You get both columns, each null where the other table had it", "Error", "Qty is renamed automatically"], 1, "Columns are matched by name. Rename first so they line up."),
+        mcq("You append two tables whose columns are named Qty and Quantity. What happens?", ["They're matched by position", "You get both columns, each null where the other table had it", "Error", "Qty is renamed automatically"], 1, "Table.Combine matches columns by name, not position. Qty and Quantity are different names, so you get both columns, each null for the other table's rows. Rename one first (Table.RenameColumns) so they line up."),
       ]),
     ]),
 
