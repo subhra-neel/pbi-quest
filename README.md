@@ -80,6 +80,13 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   slips, text case/spacing, the Total row, and the usual causes per language.
   Engine errors get a plain-language fix with "did you mean" suggestions for
   columns, tables and functions
+- A correct answer written differently from the reference offers "Compare with
+  the model answer", to learn another way to write it
+- Accessibility: colours meet WCAG AA in light and dark mode (text on coloured
+  fills uses `--on-accent`), scrollable tables are keyboard-focusable; checked
+  with axe-core on every page
+- A crash shows a friendly error screen (progress is safe) and is reported to
+  `pbi_lesson_issues` as `app-crash`
 - Hint ladder for every hands-on exercise (`src/lib/hints.ts`): the lesson's
   hints, then the functions and keywords you'll need (from the function
   reference), the solution's first new line, then a compare-with-target step
