@@ -66,10 +66,23 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   pipelines, temp tables and chained views); predictive analytics in
   Python and R (trend forecasts with a hold-out test, regression R², z-score
   anomalies, RFM segments)
-- Checkpoint exams (`/exam/<lang>`): 20-minute timed test, one question per
-  unit plus coding challenges, marked at the end with a per-unit breakdown,
+- Checkpoint exams (`/exam/<lang>`): 20-minute timed test drawn only from the
+  lessons you've finished (opens after 3), quiz questions spread across those
+  units plus coding challenges, marked at the end with a per-unit breakdown,
   missed questions with explanations and links back to the lessons; best scores
   are saved with progress
+- Daily test (Home and Practice): the same 6 questions all day, from finished
+  lessons only, mixing lessons due for review, a past mistake and a hands-on
+  challenge; the score is saved (`src/lib/scope.ts`)
+- Specific feedback on wrong answers (`src/lib/engines/feedback.ts`): which
+  column is misnamed, which rows are missing, extra or duplicated, the expected
+  value vs yours with the % difference, sort order, rounding, ×100 and sign
+  slips, text case/spacing, the Total row, and the usual causes per language.
+  Engine errors get a plain-language fix with "did you mean" suggestions for
+  columns, tables and functions
+- Hint ladder for every hands-on exercise (`src/lib/hints.ts`): the lesson's
+  hints, then the functions and keywords you'll need (from the function
+  reference), the solution's first new line, then a compare-with-target step
 - Visual calculations (RUNNINGSUM, MOVINGAVERAGE, PREVIOUS/NEXT, FIRST/LAST,
   COLLAPSE/COLLAPSEALL with resets) graded on the visual's own matrix
   (`src/lib/engines/dax/visual.ts`, check mode `visual`), and a DAX query view
@@ -88,7 +101,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   and 60 days; reviewing pushes them to the next interval
 - XP, daily goal, streaks with freezes, hearts (optional), achievements,
   activity heatmap; missed exercises come back at the end of a lesson
-- Practice: mixed review, fix past mistakes, hands-on drills, per language
+- Practice: mixed review, fix past mistakes (from finished lessons), hands-on drills, per language
 - Playground for free coding in all five languages, data-model diagram,
   and a handbook of every concept per language
 - Works fully offline from the server: progress lives in the browser and syncs
