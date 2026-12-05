@@ -108,7 +108,7 @@ export default function SelfTest() {
             Stop
           </button>
         ) : (
-          <button type="button" onClick={run} className="rounded-lg px-4 py-2 text-sm font-semibold text-white" style={{ background: LANG_META[lang].color }}>
+          <button type="button" onClick={run} className="rounded-lg px-4 py-2 text-sm font-semibold text-on-accent" style={{ background: LANG_META[lang].color }}>
             Run self-test
           </button>
         )}

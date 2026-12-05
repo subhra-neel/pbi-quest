@@ -18,7 +18,7 @@ export function MatrixTable({ table, max = 200, caption }: { table: ResultTable;
   const rows = table.rows.slice(0, max);
   const numeric = table.columns.map((_, i) => rows.length > 0 && rows.every((r) => r[i] === null || typeof r[i] === "number"));
   return (
-    <div className="overflow-auto rounded-lg border border-line bg-surface max-h-[360px]">
+    <div className="overflow-auto rounded-lg border border-line bg-surface max-h-[360px]" tabIndex={0} role="region" aria-label="Result table">
       <table className="w-full border-collapse text-[13.5px] tabular-nums">
         {caption && <caption className="sr-only">{caption}</caption>}
         <thead className="sticky top-0 z-10">
@@ -94,7 +94,7 @@ export function RunResult({ out, label = "Result" }: { out: RunOutput; label?: s
         </div>
       )}
       {out.text && (
-        <pre className="max-h-48 overflow-auto rounded-lg border border-line bg-code-bg px-3 py-2 font-mono text-[12.5px] leading-relaxed" style={{ background: "var(--code-bg)" }}>
+        <pre tabIndex={0} className="max-h-48 overflow-auto rounded-lg border border-line bg-code-bg px-3 py-2 font-mono text-[12.5px] leading-relaxed" style={{ background: "var(--code-bg)" }}>
           {out.text}
         </pre>
       )}

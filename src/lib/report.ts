@@ -8,7 +8,7 @@
 import { getSupabase } from "@/lib/supabase/client";
 import type { CheckSpec, GradeResult } from "@/lib/engines/types";
 
-export type IssueKind = "reference-failed" | "checker-error" | "engine-failed" | "selftest-failed";
+export type IssueKind = "reference-failed" | "checker-error" | "engine-failed" | "selftest-failed" | "app-crash";
 
 const sent = new Set<string>();
 const APP_VERSION = (process.env.NEXT_PUBLIC_VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 12);

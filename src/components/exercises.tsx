@@ -24,6 +24,8 @@ export interface CheckOutcome {
   solvedCode?: boolean;
   /** Shown solution: still counts as a mistake. */
   revealed?: boolean;
+  /** On a correct hands-on answer written differently from the reference: the model answer to compare with. */
+  modelAnswer?: string;
 }
 
 export interface ExerciseProps {
@@ -35,6 +37,13 @@ export interface ExerciseProps {
 
 export { seededShuffle } from "@/lib/shuffle";
 import { seededShuffle } from "@/lib/shuffle";
+
+/** Code compared without comments, spacing or case, to tell "same answer" from "a different way". */
+const squash = (s: string) =>
+  s
+    .replace(/(--|\/\/|#)[^\n]*/g, "")
+    .replace(/\s+/g, "")
+    .toLowerCase();
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
@@ -349,6 +358,7 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
               solvedCode: g.pass && !revealed,
               revealed,
               message: g.pass ? (revealed ? "That's the solution — you'll see this one again in review." : c.explain ?? g.message) : g.message,
+              modelAnswer: g.pass && !revealed && squash(src) !== squash(c.solution) ? c.solution : undefined,
               details: g.details,
               tips: g.pass ? undefined : g.tips,
             };

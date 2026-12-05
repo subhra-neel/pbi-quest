@@ -178,18 +178,25 @@ export function LessonPlayer({
             <div className="min-w-0 flex-1">
               {phase === "correct" && current.type !== "concept" && (
                 <div className="flex gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-good text-white">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-good text-on-accent">
                     <IconCheck size={20} />
                   </span>
                   <div>
                     <div className="font-display text-lg font-bold text-good">{outcome?.revealed ? "Solution shown" : pickPraise(current.id)}</div>
                     {outcome?.message && <p className="max-w-[70ch] text-[14.5px] prose-lite">{inline(outcome.message)}</p>}
+                    {outcome?.modelAnswer && (
+                      <details className="mt-1.5 max-w-[70ch] text-[14px]">
+                        <summary className="cursor-pointer font-semibold">Compare with the model answer</summary>
+                        <p className="mt-1 text-muted">Yours works too. Here&rsquo;s another way to write it, which can be worth knowing:</p>
+                        <pre tabIndex={0} className="mt-1.5 max-h-56 overflow-auto rounded-lg border border-line bg-code-bg px-3 py-2 font-mono text-[12.5px] leading-relaxed">{outcome.modelAnswer}</pre>
+                      </details>
+                    )}
                   </div>
                 </div>
               )}
               {phase === "wrong" && (
                 <div className="flex gap-3">
-                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bad text-white">
+                  <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-bad text-on-accent">
                     <IconX size={20} />
                   </span>
                   <div className="min-w-0">
@@ -211,7 +218,7 @@ export function LessonPlayer({
                   type="button"
                   onClick={check}
                   disabled={!canCheck || phase === "checking"}
-                  className="min-w-[150px] rounded-xl px-6 py-3 font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)] transition-opacity disabled:opacity-40"
+                  className="min-w-[150px] rounded-xl px-6 py-3 font-semibold text-on-accent shadow-[0_3px_0_rgba(0,0,0,.25)] transition-opacity disabled:opacity-40"
                   style={{ background: current.type === "concept" ? "var(--ink)" : accent }}
                 >
                   {phase === "checking" ? "Checking…" : current.type === "concept" ? "Got it" : "Check"}
@@ -221,7 +228,7 @@ export function LessonPlayer({
                   type="button"
                   onClick={advance}
                   autoFocus
-                  className={`min-w-[150px] rounded-xl px-6 py-3 font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)] ${phase === "correct" ? "bg-good" : "bg-bad"}`}
+                  className={`min-w-[150px] rounded-xl px-6 py-3 font-semibold text-on-accent shadow-[0_3px_0_rgba(0,0,0,.25)] ${phase === "correct" ? "bg-good" : "bg-bad"}`}
                 >
                   {phase === "wrong" && current.type === "code" ? "Skip for now" : "Continue"}
                 </button>
@@ -316,7 +323,7 @@ function Complete({ reward, lang, title, mistakes, backHref, nextHref, practice 
           Back to the path
         </Link>
         {nextHref && (
-          <Link href={nextHref} className="flex-1 rounded-xl px-5 py-3 font-semibold text-white" style={{ background: LANG_META[lang].color }}>
+          <Link href={nextHref} className="flex-1 rounded-xl px-5 py-3 font-semibold text-on-accent" style={{ background: LANG_META[lang].color }}>
             Next lesson
           </Link>
         )}

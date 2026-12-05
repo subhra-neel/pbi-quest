@@ -70,7 +70,7 @@ export default function DatasetPage() {
           {METRIC_GROUPS.map((g) => (
             <div key={g.title}>
               <h3 className="mb-2 font-bold">{g.title}</h3>
-              <div className="overflow-x-auto rounded-xl border border-line bg-surface">
+              <div className="overflow-x-auto rounded-xl border border-line bg-surface" tabIndex={0}>
                 <table className="w-full min-w-[760px] border-collapse text-sm">
                   <thead>
                     <tr className="bg-sunk text-left">
@@ -115,7 +115,7 @@ export default function DatasetPage() {
         <p className="mb-3 max-w-[70ch] text-sm text-muted">
           Facts (dark headers) sit above and below the dimensions they share. Inventory is a <strong>balance</strong> — one snapshot per month-end — so it&rsquo;s read at the last date, not summed. Dashed lines are inactive relationships (paid and received dates) for USERELATIONSHIP.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow)" }}>
+        <div className="overflow-x-auto rounded-2xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow)" }} tabIndex={0}>
           <ModelDiagram layout={PLANNING_LAYOUT} width={1010} height={765} label="Diagram of the planning and finance tables and their relationships" />
         </div>
       </section>
@@ -127,7 +127,7 @@ export default function DatasetPage() {
         <p className="mb-3 max-w-[70ch] text-sm text-muted">
           The model behind the first units of every course. Filters flow from the one side (1) to the many side (✱). Targets (wide, for unpivoting) and RawOrders (messy, for cleaning) stand alone.
         </p>
-        <div className="overflow-x-auto rounded-2xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow)" }}>
+        <div className="overflow-x-auto rounded-2xl border border-line bg-surface p-3" style={{ boxShadow: "var(--shadow)" }} tabIndex={0}>
           <ModelDiagram layout={SALES_LAYOUT} width={900} height={510} label="Diagram of the sales tables and their relationships" />
         </div>
       </section>

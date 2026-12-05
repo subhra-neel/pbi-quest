@@ -43,7 +43,7 @@ export default function Home() {
                 <p className="mb-5 text-muted">
                   Next in {last.name} · lesson {lastProgress.done + 1} of {lastProgress.total}
                 </p>
-                <Link href={`/lesson/${lastProgress.next.id}`} className="inline-flex rounded-xl px-6 py-3 font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: LANG_META[last.lang].color }}>
+                <Link href={`/lesson/${lastProgress.next.id}`} className="inline-flex rounded-xl px-6 py-3 font-semibold text-on-accent shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: LANG_META[last.lang].color }}>
                   Continue lesson
                 </Link>
               </>
@@ -232,7 +232,7 @@ function Welcome() {
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link href="/lesson/dax-u1-l1" onClick={() => update((p) => ({ ...p, settings: { ...p.settings, dailyGoal: goal } }))} className="rounded-xl px-6 py-3 font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: LANG_META.dax.color }}>
+          <Link href="/lesson/dax-u1-l1" onClick={() => update((p) => ({ ...p, settings: { ...p.settings, dailyGoal: goal } }))} className="rounded-xl px-6 py-3 font-semibold text-on-accent shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: LANG_META.dax.color }}>
             Start with DAX
           </Link>
           <Link href="/learn/m" onClick={() => update((p) => ({ ...p, settings: { ...p.settings, dailyGoal: goal } }))} className="rounded-xl border-2 border-line bg-surface px-5 py-3 font-semibold">

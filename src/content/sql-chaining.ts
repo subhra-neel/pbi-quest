@@ -60,7 +60,7 @@ export const sqlChainingUnits = [
           "SELECT p.Category, COUNT(*) AS Lines, SUM(s.Quantity * s.UnitPrice) AS Revenue\nFROM Sales s\nJOIN Product p ON p.ProductKey = s.ProductKey\nWHERE s.Channel = 'Online' AND p.Category = 'Bikes' OR p.Category = 'Accessories' AND YEAR(s.OrderDate) = 2024\nGROUP BY p.Category\nORDER BY p.Category;",
         solution:
           "SELECT p.Category, COUNT(*) AS Lines, SUM(s.Quantity * s.UnitPrice) AS Revenue\nFROM Sales s\nJOIN Product p ON p.ProductKey = s.ProductKey\nWHERE s.Channel = 'Online'\n  AND p.Category IN ('Bikes', 'Accessories')\n  AND YEAR(s.OrderDate) = 2024\nGROUP BY p.Category\nORDER BY p.Category;",
-        check: { mustUse: ["IN"] },
+        check: {},
         hints: ["The starter reads as (Online AND Bikes) OR (Accessories AND 2024).", "Replace the two category tests with p.Category IN ('Bikes', 'Accessories') so every AND applies to it."],
       }),
       code({
@@ -72,12 +72,12 @@ export const sqlChainingUnits = [
         hints: ["Dates are stored as text 'YYYY-MM-DD', so BETWEEN '2024-04-01' AND '2024-06-30' works.", "p.Product LIKE '%Bike'", "ORDER BY Units DESC"],
       }),
       code({
-        prompt: "**Full-price store sales outside Bikes**: Channel is Store, no discount (Discount = 0) and the category is **not** Bikes. Return Category and **Revenue**, largest first.",
+        prompt: "**Full-price store sales outside Bikes**: Channel is Store, no discount (Discount = 0) and the category is **not** Bikes (use NOT IN). Return Category and **Revenue**, largest first.",
         starter: "SELECT p.Category, SUM(s.Quantity * s.UnitPrice) AS Revenue\nFROM Sales s\nJOIN Product p ON p.ProductKey = s.ProductKey\nWHERE s.Channel = 'Store'\nGROUP BY p.Category\nORDER BY Revenue DESC;",
         solution:
           "SELECT p.Category, SUM(s.Quantity * s.UnitPrice) AS Revenue\nFROM Sales s\nJOIN Product p ON p.ProductKey = s.ProductKey\nWHERE s.Channel = 'Store'\n  AND s.Discount = 0\n  AND p.Category NOT IN ('Bikes')\nGROUP BY p.Category\nORDER BY Revenue DESC;",
         check: { mustUse: ["NOT IN"] },
-        hints: ["Add AND s.Discount = 0", "AND p.Category NOT IN ('Bikes') (or <> 'Bikes')"],
+        hints: ["Add AND s.Discount = 0", "AND p.Category NOT IN ('Bikes'). NOT IN takes a list, so it scales when more categories need excluding."],
       }),
       mcq(
         "How does SQL read `WHERE a OR b AND c`?",

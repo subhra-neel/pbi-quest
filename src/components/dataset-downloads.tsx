@@ -83,7 +83,7 @@ in
             <CopyButton text={script} />
           </div>
           <p className="mb-2 text-sm text-muted">Home → New source → Blank query → Advanced editor, paste, then expand the Data column.</p>
-          <pre className="overflow-x-auto rounded-lg border border-line px-3 py-2.5 font-mono text-[12.5px] leading-relaxed" style={{ background: "var(--code-bg)" }}>
+          <pre tabIndex={0} className="overflow-x-auto rounded-lg border border-line px-3 py-2.5 font-mono text-[12.5px] leading-relaxed" style={{ background: "var(--code-bg)" }}>
             {script}
           </pre>
         </div>

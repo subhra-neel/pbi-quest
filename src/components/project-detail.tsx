@@ -32,7 +32,7 @@ function CopyCode({ code }: { code: string }) {
   const [done, setDone] = useState(false);
   return (
     <div className="relative mt-2">
-      <pre className="overflow-x-auto rounded-lg border border-line px-3 py-2.5 pr-16 font-mono text-[12.5px] leading-relaxed" style={{ background: "var(--code-bg)" }}>
+      <pre tabIndex={0} className="overflow-x-auto rounded-lg border border-line px-3 py-2.5 pr-16 font-mono text-[12.5px] leading-relaxed" style={{ background: "var(--code-bg)" }}>
         {code}
       </pre>
       <button

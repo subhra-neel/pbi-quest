@@ -54,7 +54,7 @@ export function PathView({ course }: { course: Course }) {
       <Link href={`/exam/${course.lang}`} className="mb-8 flex max-w-[70ch] flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border-2 border-line bg-surface px-4 py-3 hover:border-line-strong">
         <IconTrophy size={22} className="text-gold" />
         <span className="font-semibold">Checkpoint exam</span>
-        <span className="min-w-0 flex-1 text-sm text-muted">20 minutes, every unit, shows what to revisit.</span>
+        <span className="min-w-0 flex-1 text-sm text-muted">20 minutes on the lessons you’ve finished, shows what to revisit.</span>
         {hydrated && p.exams?.[course.lang] && <span className="text-sm font-semibold tabular-nums">Best {p.exams[course.lang].best}%</span>}
       </Link>
 
@@ -72,12 +72,12 @@ export function PathView({ course }: { course: Course }) {
                     <h2 id={`${u.id}-title`} className="truncate text-[1.12rem] font-bold" style={{ color: meta.ink }}>
                       {u.title}
                     </h2>
-                    <p className="truncate text-[13px]" style={{ color: meta.ink, opacity: 0.8 }}>
+                    <p className="truncate text-[13px]" style={{ color: meta.ink }}>
                       Unit {ui + 1} · {u.summary}
                     </p>
                   </div>
                   {unitDone && hydrated && (
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-white" style={{ background: meta.color }} aria-label="Unit complete">
+                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-on-accent" style={{ background: meta.color }} role="img" aria-label="Unit complete">
                       <IconCheck size={16} />
                     </span>
                   )}
@@ -92,7 +92,7 @@ export function PathView({ course }: { course: Course }) {
                           className="grid h-8 w-8 shrink-0 place-items-center rounded-lg border-2"
                           style={
                             s.completed && hydrated
-                              ? { background: meta.color, borderColor: meta.color, color: "white" }
+                              ? { background: meta.color, borderColor: meta.color, color: "var(--on-accent)" }
                               : s.current && hydrated
                                 ? { borderColor: meta.color, color: meta.color }
                                 : { borderColor: "var(--line)", color: "var(--muted)" }
@@ -107,7 +107,7 @@ export function PathView({ course }: { course: Course }) {
                           </span>
                         </span>
                         {s.current && hydrated && (
-                          <span className="rounded-lg px-3 py-1.5 text-sm font-semibold text-white" style={{ background: meta.color }}>
+                          <span className="rounded-lg px-3 py-1.5 text-sm font-semibold text-on-accent" style={{ background: meta.color }}>
                             {done === 0 ? "Start" : "Continue"}
                           </span>
                         )}

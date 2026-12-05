@@ -120,7 +120,7 @@ export default function Playground() {
         <div className="flex min-w-0 flex-col gap-3">
           <CodeEditor key={lang} lang={lang} value={src} onChange={save} onRun={run} minHeight={300} ariaLabel={`${LANG_META[lang].label} playground`} />
           <div className="flex flex-wrap items-center gap-3">
-            <button type="button" onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-white disabled:opacity-50" style={{ background: LANG_META[lang].color }}>
+            <button type="button" onClick={run} disabled={busy} className="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold text-on-accent disabled:opacity-50" style={{ background: LANG_META[lang].color }}>
               <IconPlay size={14} />
               {busy ? "Running…" : "Run"}
             </button>

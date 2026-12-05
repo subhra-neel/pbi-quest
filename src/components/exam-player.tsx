@@ -164,7 +164,7 @@ export function ExamPlayer({ course }: { course: Course }) {
           </p>
         )}
         {open && (
-          <button type="button" onClick={start} className="rounded-xl px-6 py-3.5 text-lg font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: meta.color }}>
+          <button type="button" onClick={start} className="rounded-xl px-6 py-3.5 text-lg font-semibold text-on-accent shadow-[0_3px_0_rgba(0,0,0,.25)]" style={{ background: meta.color }}>
             Start the exam
           </button>
         )}
@@ -185,7 +185,7 @@ export function ExamPlayer({ course }: { course: Course }) {
     return (
       <div className="mx-auto flex max-w-[760px] flex-col gap-7 px-4 py-10">
         <div className="flex flex-wrap items-center gap-5">
-          <div className={`grid h-24 w-24 place-items-center rounded-full font-display text-3xl font-bold text-white ${passed ? "bg-good" : "bg-bad"}`}>{result.score}%</div>
+          <div className={`grid h-24 w-24 place-items-center rounded-full font-display text-3xl font-bold text-on-accent ${passed ? "bg-good" : "bg-bad"}`}>{result.score}%</div>
           <div className="min-w-0 flex-1">
             <h1 className="text-[1.9rem] font-bold leading-tight">{passed ? "Checkpoint passed" : "Not there yet"}</h1>
             <p className="text-muted">
@@ -253,7 +253,7 @@ export function ExamPlayer({ course }: { course: Course }) {
         )}
 
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setPhase("intro")} className="rounded-xl px-5 py-3 font-semibold text-white" style={{ background: meta.color }}>
+          <button type="button" onClick={() => setPhase("intro")} className="rounded-xl px-5 py-3 font-semibold text-on-accent" style={{ background: meta.color }}>
             Take another exam
           </button>
           <Link href={`/learn/${course.lang}`} className="rounded-xl border-2 border-line px-5 py-3 font-semibold">
@@ -300,7 +300,7 @@ export function ExamPlayer({ course }: { course: Course }) {
             type="button"
             onClick={submit}
             disabled={!canCheck || busy}
-            className="min-w-[160px] rounded-xl px-6 py-3 font-semibold text-white shadow-[0_3px_0_rgba(0,0,0,.25)] disabled:opacity-40"
+            className="min-w-[160px] rounded-xl px-6 py-3 font-semibold text-on-accent shadow-[0_3px_0_rgba(0,0,0,.25)] disabled:opacity-40"
             style={{ background: meta.color }}
           >
             {busy ? "Checking…" : pos + 1 === questions.length ? "Submit and finish" : "Submit answer"}

@@ -14,29 +14,31 @@
   --gold: #f2c811;
   --gold-ink: #6b5400;
   --gold-soft: #fdf5cc;
-  --good: #1e9e62;
+  --good: #17834f;
   --good-soft: #e3f5ec;
   --bad: #d23b3b;
   --bad-soft: #fbe7e7;
   --heart: #e0445a;
 
-  --dax: #c98600;
+  --dax: #986500;
   --dax-soft: #fbf0d9;
   --dax-ink: #6e4900;
-  --m: #1f8a70;
+  --m: #187460;
   --m-soft: #dff2ec;
   --m-ink: #0e4e3f;
-  --sql: #2f6fde;
+  --sql: #2a63c9;
   --sql-soft: #e3ecfc;
   --sql-ink: #183d84;
   --py: #6b4fd8;
   --py-soft: #ece7fc;
   --py-ink: #3b2a8a;
-  --r: #c93c55;
+  --r: #b8344c;
   --r-soft: #fae4e8;
   --r-ink: #7a1f30;
 
   --code-bg: #f7f9fb;
+  /* Text on a coloured fill (language colours, good/bad): white in light mode, near-black in dark. */
+  --on-accent: #ffffff;
   --shadow: 0 1px 0 rgba(20, 32, 43, 0.06), 0 6px 18px -10px rgba(20, 32, 43, 0.25);
 }
 
@@ -74,6 +76,7 @@
     --r-soft: #3c1a22;
     --r-ink: #f9b6c3;
     --code-bg: #121a22;
+    --on-accent: #0f151b;
     --shadow: 0 1px 0 rgba(0, 0, 0, 0.3), 0 8px 22px -12px rgba(0, 0, 0, 0.7);
   }
 }
@@ -95,6 +98,8 @@
   --color-bad-soft: var(--bad-soft);
   --color-heart: var(--heart);
   --color-focus: var(--focus);
+  --color-on-accent: var(--on-accent);
+  --color-code-bg: var(--code-bg);
   --font-sans: "Instrument Sans", ui-sans-serif, system-ui, sans-serif;
   --font-display: "Bricolage Grotesque", "Instrument Sans", ui-sans-serif, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;

@@ -160,7 +160,7 @@ export default function ProfilePage() {
           {confirmReset ? (
             <span className="flex items-center gap-2">
               <span className="text-bad">This deletes all progress on this device{user ? " and in your account" : ""}.</span>
-              <button type="button" onClick={() => (setProgress({ ...emptyProgress(), updatedAt: Date.now() }), setConfirmReset(false))} className="rounded-lg bg-bad px-3 py-1.5 font-semibold text-white">
+              <button type="button" onClick={() => (setProgress({ ...emptyProgress(), updatedAt: Date.now() }), setConfirmReset(false))} className="rounded-lg bg-bad px-3 py-1.5 font-semibold text-on-accent">
                 Delete progress
               </button>
               <button type="button" onClick={() => setConfirmReset(false)} className="rounded-lg px-3 py-1.5">

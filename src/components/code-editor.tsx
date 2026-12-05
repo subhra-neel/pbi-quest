@@ -33,7 +33,7 @@ const daxParser: StreamParser<unknown> = {
     if (w) {
       const word = w[0];
       if (DAX_KEYWORDS.has(word.toLowerCase())) return "keyword";
-      if (stream.peek() === "(") return "function";
+      if (stream.peek() === "(") return "variableName.function";
       if (stream.peek() === "[") return "typeName";
       return "variableName";
     }
@@ -66,13 +66,13 @@ const mParser: StreamParser<{ inComment: boolean }> = {
     }
     if (stream.match(/^#"(?:[^"]|"")*"?/)) return "variableName";
     if (stream.match(/^"(?:[^"]|"")*"?/)) return "string";
-    if (stream.match(/^#[a-z]+/)) return "function";
+    if (stream.match(/^#[a-z]+/)) return "variableName.function";
     if (stream.match(/^\d+(\.\d+)?/)) return "number";
     if (stream.match(/^\[[^\]=]*\]/)) return "propertyName";
     const w = stream.match(/^[A-Za-z_][\w]*(\.[A-Za-z_]\w*)*/) as RegExpMatchArray | null;
     if (w) {
       if (M_KEYWORDS.has(w[0])) return "keyword";
-      if (w[0].includes(".")) return "function";
+      if (w[0].includes(".")) return "variableName.function";
       return "variableName";
     }
     if (stream.match(/^(=>|<>|<=|>=|[-+*/&=<>])/)) return "operator";
