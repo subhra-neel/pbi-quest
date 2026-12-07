@@ -2,6 +2,7 @@ import { arrange, buildCourse, code, concept, fill, lesson, match, mcq, unit } f
 import { pythonBusinessUnits } from "./python-business";
 import { pythonVisualUnits } from "./python-visuals";
 import { pythonPredictUnits } from "./python-predict";
+import { pythonExcelUnits } from "./python-excel";
 
 export const python = buildCourse(
   {
@@ -281,5 +282,6 @@ export const python = buildCourse(
     ...pythonBusinessUnits,
     ...pythonVisualUnits,
     ...pythonPredictUnits,
+    ...pythonExcelUnits,
   ],
 );

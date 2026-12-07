@@ -229,7 +229,7 @@ async function runPython(code: string, spec: CheckSpec): Promise<RunOutput> {
   // (and again whenever your own tables change).
   const tables = pyTablesSent && pySentVersion === DATA_VERSION ? undefined : tablesPayload();
   const sentVersion = DATA_VERSION;
-  const r = await pyCall({ type: "run", code, tables, dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result", check: spec.chartCheck ?? null }, timeout);
+  const r = await pyCall({ type: "run", code, tables, dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result", check: spec.chartCheck ?? null, pyExcel: !!spec.pyExcel }, timeout);
   if (r.ok) pyWarm = true;
   if (pyWorker) {
     pyTablesSent = true;

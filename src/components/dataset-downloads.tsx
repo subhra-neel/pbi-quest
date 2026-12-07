@@ -52,6 +52,10 @@ in
           <span>Download the Excel workbook</span>
           <span className="text-sm font-normal opacity-80">.xlsx · one sheet per table</span>
         </a>
+        <a href="/data/monthly-report.xlsx" download className="flex flex-wrap items-center justify-between gap-x-3 gap-y-0.5 rounded-xl border border-line-strong px-4 py-3 font-semibold">
+          <span>Download the messy monthly report</span>
+          <span className="text-sm font-normal text-muted">.xlsx · titles, totals, text numbers: for the Python + Excel lessons</span>
+        </a>
         <ol className="flex list-decimal flex-col gap-1.5 pl-5 text-sm">
           <li>
             In Power BI Desktop choose <strong>Get data → Excel workbook</strong> and pick the file — or <strong>Get data → Web</strong> and paste the link below.

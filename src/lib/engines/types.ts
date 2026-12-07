@@ -39,6 +39,8 @@ export interface CheckSpec {
   /** Python/R: which table arrives as `dataset`, and the variable holding the answer. */
   dataset?: string;
   resultVar?: string;
+  /** Python: run like a Python in Excel =PY cell (the last line's value is the result; xl() reads the practice workbook). */
+  pyExcel?: boolean;
   /** Compare row order too (default: only when the reference sorts). */
   ordered?: boolean;
   /** Ignore column names, compare values only. */

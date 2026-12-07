@@ -37,7 +37,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 143 lessons across 54 units — including business-metrics units in every
+- 154 lessons across 56 units — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
@@ -96,6 +96,14 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 - Analyst's playbook (`/playbook`): nine steps from a business question to a
   slide, with checklists kept in the browser and an insight builder that writes
   the action title and summary
+- Python + Excel: unit "Python with Excel files" (pandas read_excel / to_excel /
+  ExcelWriter, messy report sheets, openpyxl formatting, formulas and native
+  charts, an automated monthly report) and unit "Python in Excel (=PY)"
+  (xl() references, last-line results, calculation order, output types and
+  spills, analysis and charts in a cell, #PYTHON!/#BUSY!/#SPILL! and limits).
+  The worker loads openpyxl on demand, places `pedal-and-co.xlsx` and
+  `monthly-report.xlsx` in Python's file system, provides an `xl()` stand-in,
+  and runs `pyExcel` exercises like a PY cell (the last line is the result)
 - Error glossary per course (`/errors/<lang>`, `src/content/errors.ts`): 12–14
   standard errors each, with the message as Power BI or the tool shows it, why
   it happens (with an analogy), how to fix it, and a broken vs fixed example;

@@ -151,7 +151,6 @@ function aboutRows(): { v: unknown; type: string; style?: number }[][] {
 }
 
 export function buildWorkbook(): Uint8Array {
-  const enc = new TextEncoder();
   const sheets: { name: string; xml: string }[] = [];
   sheets.push({ name: "About", xml: sheetXml(["Item", "Details"], aboutRows(), [18, 110], false) });
   for (const t of TABLES) {
@@ -161,6 +160,12 @@ export function buildWorkbook(): Uint8Array {
     sheets.push({ name: t.name, xml: sheetXml(header, rows, widths) });
   }
 
+  return packWorkbook(sheets);
+}
+
+/** Zip sheets into an .xlsx package (shared styles: 1 bold, 2 date, 3 wrap, 4 #,##0.00, 5 bold #,##0.00). */
+function packWorkbook(sheets: { name: string; xml: string }[]): Uint8Array {
+  const enc = new TextEncoder();
   const contentTypes =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">' +
@@ -190,16 +195,18 @@ export function buildWorkbook(): Uint8Array {
   const styles =
     '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' +
     '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
-    '<numFmts count="1"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/></numFmts>' +
+    '<numFmts count="2"><numFmt numFmtId="164" formatCode="yyyy-mm-dd"/><numFmt numFmtId="165" formatCode="#,##0.00"/></numFmts>' +
     '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts>' +
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
     '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>' +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    '<cellXfs count="4">' +
+    '<cellXfs count="6">' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>' +
     '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>' +
     '<xf numFmtId="164" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
     '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0" applyAlignment="1"><alignment wrapText="1" vertical="top"/></xf>' +
+    '<xf numFmtId="165" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>' +
+    '<xf numFmtId="165" fontId="1" fillId="0" borderId="0" xfId="0" applyNumberFormat="1" applyFont="1"/>' +
     "</cellXfs>" +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
     "</styleSheet>";
@@ -212,4 +219,95 @@ export function buildWorkbook(): Uint8Array {
     { name: "xl/styles.xml", data: enc.encode(styles) },
     ...sheets.map((s, i) => ({ name: `xl/worksheets/sheet${i + 1}.xml`, data: enc.encode(s.xml) })),
   ]);
+}
+
+// ---------------------------------------------------------------- a messy, real-world report
+
+export const REPORT_NAME = "monthly-report.xlsx";
+const STYLE_NUM = 4;
+const STYLE_NUM_BOLD = 5;
+
+type GridCell = { v: unknown; type: string; style?: number } | null;
+
+/** A sheet from a full grid (row 1 first); null cells and empty rows are left blank. */
+function gridSheetXml(grid: GridCell[][], widths: number[]): string {
+  const out: string[] = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'];
+  out.push("<cols>" + widths.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join("") + "</cols>");
+  out.push("<sheetData>");
+  grid.forEach((r, ri) => {
+    const cells = r.map((c, ci) => (c ? cell(`${colLetter(ci)}${ri + 1}`, c.v, c.type, c.style ?? (c.type === "date" ? STYLE_DATE : undefined)) : "")).join("");
+    if (cells) out.push(`<row r="${ri + 1}">${cells}</row>`);
+  });
+  out.push("</sheetData></worksheet>");
+  return out.join("");
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/** Net revenue (after discount) by category and month for a year, rounded to 2 decimals. */
+export function monthlyNetRevenue(year: number): Map<string, (number | null)[]> {
+  const product = new Map(TABLES.find((t) => t.name === "Product")!.rows.map((r) => [r.ProductKey, String(r.Category)]));
+  const out = new Map<string, number[]>();
+  for (const r of TABLES.find((t) => t.name === "Sales")!.rows) {
+    const d = String(r.OrderDate);
+    if (!d.startsWith(String(year))) continue;
+    const cat = product.get(r.ProductKey)!;
+    if (!out.has(cat)) out.set(cat, Array(12).fill(0));
+    out.get(cat)![Number(d.slice(5, 7)) - 1] += Number(r.Quantity) * Number(r.UnitPrice) * (1 - Number(r.Discount));
+  }
+  return new Map([...out.entries()].sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => [k, v.map((x) => (x === 0 ? null : Math.round(x * 100) / 100))]));
+}
+
+/**
+ * The kind of workbook people actually email around: a title block above the
+ * header, a Total row and footnotes; a table that starts at B3; numbers and
+ * dates stored as text; inconsistent labels. Used by the Python + Excel lessons.
+ */
+export function buildReportWorkbook(): Uint8Array {
+  const sheets: { name: string; xml: string }[] = [];
+  const txt = (v: unknown, style?: number): GridCell => ({ v, type: "text", style });
+  const num = (v: number | null, style = STYLE_NUM): GridCell => (v === null ? null : { v, type: "number", style });
+
+  // 1. Monthly report: title block, header on row 4, Total row, footnote.
+  const rev = monthlyNetRevenue(2024);
+  const grid: GridCell[][] = [
+    [txt("Pedal & Co: net revenue by category, 2024", STYLE_HEADER)],
+    [txt("Exported from the till system on 3 Jan 2025. Net of discounts.")],
+    [],
+    [txt("Category", STYLE_HEADER), ...MONTHS.map((m) => txt(m, STYLE_HEADER)), txt("Total", STYLE_HEADER)],
+  ];
+  const totals = Array(12).fill(0);
+  for (const [cat, vals] of rev) {
+    vals.forEach((v, i) => (totals[i] += v ?? 0));
+    grid.push([txt(cat), ...vals.map((v) => num(v)), num(Math.round(vals.reduce<number>((a, b) => a + (b ?? 0), 0) * 100) / 100)]);
+  }
+  grid.push([txt("Total", STYLE_HEADER), ...totals.map((v) => num(Math.round(v * 100) / 100, STYLE_NUM_BOLD)), num(Math.round(totals.reduce((a, b) => a + b, 0) * 100) / 100, STYLE_NUM_BOLD)]);
+  grid.push([]);
+  grid.push([txt("Source: POS export. A blank cell means no sales that month.")]);
+  sheets.push({ name: "Monthly report", xml: gridSheetXml(grid, [16, ...MONTHS.map(() => 11), 12]) });
+
+  // 2. Targets: a small table that starts at B3 under a title.
+  const targets = TABLES.find((t) => t.name === "Targets")!;
+  const tgrid: GridCell[][] = [[txt("2024 targets by category (set in January)", STYLE_HEADER)], []];
+  tgrid.push([null, ...targets.columns.map((c) => txt(c.name, STYLE_HEADER))]);
+  for (const r of targets.rows) tgrid.push([null, ...targets.columns.map((c) => (typeof r[c.name] === "number" ? num(r[c.name] as number) : txt(r[c.name])))]);
+  sheets.push({ name: "Targets", xml: gridSheetXml(tgrid, [4, ...targets.columns.map(() => 14)]) });
+
+  // 3. Returns log: typed in by hand, so text numbers, d/m/y text dates and messy labels.
+  const returns: [string, string, string, string][] = [
+    ["05/02/2024", "Helmet", "1,250.00", "Damaged"],
+    ["12/02/2024", "Jersey", "640.00", " damaged"],
+    ["03/03/2024", "City Bike", "18,999.00", "Wrong size"],
+    ["17/03/2024", "Gloves", "420.00", "wrong size "],
+    ["02/04/2024", "Lights", "780.00", "Changed mind"],
+    ["21/04/2024", "Helmet", "1,250.00", "DAMAGED"],
+    ["09/05/2024", "Lock", "560.00", "Changed mind"],
+    ["30/05/2024", "Jacket", "2,150.00", "Wrong size"],
+    ["14/06/2024", "Bottle", "180.00", "Damaged"],
+    ["28/06/2024", "Road Bike", "34,500.00", "damaged"],
+  ];
+  const rgrid: GridCell[][] = [[txt("Date", STYLE_HEADER), txt("Product", STYLE_HEADER), txt("Refund", STYLE_HEADER), txt("Reason", STYLE_HEADER)], ...returns.map((r) => r.map((v) => txt(v)))];
+  sheets.push({ name: "Returns log", xml: gridSheetXml(rgrid, [12, 14, 12, 16]) });
+
+  return packWorkbook(sheets);
 }

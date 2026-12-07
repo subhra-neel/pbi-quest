@@ -1,12 +1,12 @@
 import { TABLES } from "@/lib/data/model";
-import { buildWorkbook, tableToCsv, WORKBOOK_NAME } from "@/lib/data/export";
+import { buildReportWorkbook, buildWorkbook, REPORT_NAME, tableToCsv, WORKBOOK_NAME } from "@/lib/data/export";
 
 // Built once at deploy time; served as static files.
 export const dynamic = "force-static";
 export const dynamicParams = false;
 
 export function generateStaticParams() {
-  return [{ file: WORKBOOK_NAME }, ...TABLES.map((t) => ({ file: `${t.name}.csv` }))];
+  return [{ file: WORKBOOK_NAME }, { file: REPORT_NAME }, ...TABLES.map((t) => ({ file: `${t.name}.csv` }))];
 }
 
 const COMMON = {
@@ -16,12 +16,12 @@ const COMMON = {
 
 export async function GET(_req: Request, { params }: { params: Promise<{ file: string }> }) {
   const { file } = await params;
-  if (file === WORKBOOK_NAME) {
-    return new Response(Buffer.from(buildWorkbook()), {
+  if (file === WORKBOOK_NAME || file === REPORT_NAME) {
+    return new Response(Buffer.from(file === REPORT_NAME ? buildReportWorkbook() : buildWorkbook()), {
       headers: {
         ...COMMON,
         "Content-Type": "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-        "Content-Disposition": `attachment; filename="${WORKBOOK_NAME}"`,
+        "Content-Disposition": `attachment; filename="${file}"`,
       },
     });
   }

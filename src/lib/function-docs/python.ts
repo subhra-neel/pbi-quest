@@ -289,4 +289,65 @@ fig.suptitle(t, x=0.5, ha="center", fontweight=None) — A title for the whole f
 plt.title(label) — Title on the current axes (prefer ax.set_title).
   label: The text.
 plt.show() — Displays the figure (Power BI renders the current figure for you).
+pd.read_excel(io, sheet_name=0, header=0, usecols=None, nrows=None, skiprows=None, dtype=None, index_col=None) — Reads an Excel sheet into a DataFrame (needs openpyxl for .xlsx).
+  io: File path or ExcelFile, e.g. "pedal-and-co.xlsx".
+  sheet_name: Name or position; a list for several sheets; None for every sheet (returns a dict).
+  header: Row number (0-based) holding the column names, e.g. 3 when titles sit above the table.
+  usecols: Columns to keep: a list of names or Excel letters like "B:G".
+  nrows: How many data rows to read (stop before a Total row).
+  skiprows: Rows to skip at the top.
+  dtype: Force types, e.g. str to read everything as text.
+  index_col: Column to use as the row index, e.g. 0.
+pd.ExcelFile(path) — Opens a workbook once; .sheet_names lists its sheets, and you can pass it to read_excel.
+  path: The .xlsx file.
+DataFrame.to_excel(excel_writer, sheet_name="Sheet1", index=True, startrow=0, startcol=0) — Writes the DataFrame to an Excel sheet.
+  excel_writer: File path, or a pd.ExcelWriter for several sheets in one file.
+  sheet_name: The sheet to write.
+  index: False to leave out the row index.
+  startrow: Row to start at (0-based), leaving room for a title.
+  startcol: Column to start at (0-based).
+pd.ExcelWriter(path, engine=None, mode="w") — Writes several sheets into one workbook; use it in a with block.
+  path: The file to create.
+  engine: "openpyxl" (default for .xlsx when installed).
+  mode: "w" to create, "a" to add sheets to an existing file.
+Series.idxmax(skipna=True) — The index label of the largest value; with groupby, the row of each group's maximum.
+  skipna: Ignore missing values.
+Series.median(skipna=True) — The middle value.
+  skipna: Ignore missing values.
+openpyxl.load_workbook(filename, data_only=False, read_only=False) — Opens an .xlsx workbook to read or edit cells, styles and formulas.
+  filename: The .xlsx file.
+  data_only: True returns the last values Excel calculated instead of formulas (None if Excel never saved the file).
+  read_only: True for fast reading of big files.
+openpyxl.Workbook() — A new, empty workbook; wb.active is its first sheet.
+Worksheet.iter_rows(min_row=None, max_row=None, min_col=None, max_col=None, values_only=False) — Loops over rows of cells (or of values).
+  min_row: First row (1-based).
+  max_row: Last row.
+  min_col: First column (1-based).
+  max_col: Last column.
+  values_only: True gives plain values instead of cell objects.
+Worksheet.append(iterable) — Adds a row of values after the last used row.
+  iterable: A list such as ["Total", "=SUM(B2:B5)"].
+openpyxl.styles.Font(name=None, size=None, bold=False, italic=False, color=None) — A font style; assign it to cell.font.
+  name: Font name, e.g. "Calibri".
+  size: Point size.
+  bold: True for bold.
+  italic: True for italic.
+  color: Hex colour like "FF2A63C9".
+openpyxl.styles.PatternFill(fill_type=None, start_color=None, end_color=None) — A cell background; assign it to cell.fill.
+  fill_type: "solid" for a plain colour.
+  start_color: Hex colour.
+  end_color: Hex colour (same as start for solid).
+openpyxl.chart.BarChart() — A native Excel bar/column chart; add data with add_data, categories with set_categories, then ws.add_chart.
+openpyxl.chart.Reference(worksheet, min_col=None, min_row=None, max_col=None, max_row=None) — A cell range for chart data or categories.
+  worksheet: The sheet holding the data.
+  min_col: First column (1-based).
+  min_row: First row (include the header row for series names).
+  max_col: Last column.
+  max_row: Last row.
+Worksheet.add_chart(chart, anchor=None) — Places a chart on the sheet.
+  chart: A chart such as BarChart().
+  anchor: Top-left cell, e.g. "D2".
+xl(source, headers=False) — Python in Excel: reads Excel data into Python. One cell gives a value; a range, table or Power Query connection gives a DataFrame.
+  source: A range ("A1:B5", "Inputs!B2"), a table ("Sales[#All]", "Product[UnitPrice]") or a Power Query query name ("Invoices").
+  headers: True when the first row holds column names.
 `;

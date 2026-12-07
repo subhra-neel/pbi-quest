@@ -10,8 +10,14 @@ _worker = open("public/workers/python-worker.js").read()
 _start = _worker.index("from matplotlib.container import BarContainer")
 exec(_worker[_start:_worker.index("`);", _start)], globals())
 chart_check = globals()["__pbi_chart_check"]
+make_xl = globals()["__pbi_make_xl"]
+run_cell = globals()["__pbi_run_cell"]
 
 payload = json.load(sys.stdin)
+# Run in a folder holding the practice workbooks, like the browser's virtual file system.
+import os
+if payload.get("workdir"):
+    os.chdir(payload["workdir"])
 tables_spec = payload["tables"]
 
 def load():
@@ -60,8 +66,14 @@ for job in payload["jobs"]:
     g = dict(t)
     g["tables"] = t
     g["dataset"] = t.get(job["dataset"]).copy()
+    g["xl"] = make_xl(t)
+    # The browser worker's globals already hold these (as Python in Excel's do).
+    g.update(pd=pd, np=np, plt=plt)
     try:
-        exec(job["code"], g)
+        if job.get("pyExcel"):
+            g["result"] = run_cell(job["code"], g)
+        else:
+            exec(job["code"], g)
         r = ser(g["result"]) if "result" in g else None
         chk = chart_check(job["check"], g) if job.get("check") else None
         results.append({"ok": True, "result": r, "plot": bool(plt.get_fignums()), "check": chk})

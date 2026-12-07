@@ -90,7 +90,7 @@ const highlight = HighlightStyle.define([
   { tag: [t.propertyName], color: "var(--r)" },
   { tag: [t.typeName, t.className], color: "var(--dax-ink)", fontWeight: "600" },
   { tag: t.operator, color: "var(--muted)" },
-  { tag: [t.bool, t.null, t.atom], color: "var(--dax)" },
+  { tag: [t.bool, t.null, t.atom], color: "var(--dax-ink)", fontWeight: "600" },
 ]);
 
 const columnRefs = TABLES.flatMap((tb) => tb.columns.map((c) => (/^[A-Za-z]\w*$/.test(tb.name) && tb.name !== "Date" ? `${tb.name}[${c.name}]` : `'${tb.name}'[${c.name}]`)));
