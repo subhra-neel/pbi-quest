@@ -20,6 +20,7 @@ export interface CheckOutcome {
   message?: string;
   details?: string[];
   tips?: string[];
+  glossaryHref?: string;
   /** Counted as a solved coding challenge. */
   solvedCode?: boolean;
   /** Shown solution: still counts as a mistake. */
@@ -361,6 +362,7 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
               modelAnswer: g.pass && !revealed && squash(src) !== squash(c.solution) ? c.solution : undefined,
               details: g.details,
               tips: g.pass ? undefined : g.tips,
+              glossaryHref: g.pass ? undefined : g.user?.glossaryHref,
             };
           },
     );

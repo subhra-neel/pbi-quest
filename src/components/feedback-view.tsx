@@ -1,8 +1,8 @@
 import { inline } from "./markdown";
 
 /** The specifics of a wrong answer (what differs) and how to fix it. */
-export function FeedbackDetails({ details, tips, className = "" }: { details?: string[]; tips?: string[]; className?: string }) {
-  if (!details?.length && !tips?.length) return null;
+export function FeedbackDetails({ details, tips, glossaryHref, className = "" }: { details?: string[]; tips?: string[]; glossaryHref?: string; className?: string }) {
+  if (!details?.length && !tips?.length && !glossaryHref) return null;
   return (
     <div className={`flex max-w-[72ch] flex-col gap-2 text-[14px] ${className}`}>
       {details && details.length > 0 && (
@@ -21,6 +21,11 @@ export function FeedbackDetails({ details, tips, className = "" }: { details?: s
             ))}
           </ul>
         </div>
+      )}
+      {glossaryHref && (
+        <a href={glossaryHref} target="_blank" rel="noopener" className="text-[13px] font-semibold underline underline-offset-2">
+          More on this error: why it happens and how to fix it (opens the error glossary)
+        </a>
       )}
     </div>
   );

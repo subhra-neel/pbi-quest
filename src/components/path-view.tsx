@@ -57,6 +57,14 @@ export function PathView({ course }: { course: Course }) {
         <span className="min-w-0 flex-1 text-sm text-muted">20 minutes on the lessons you’ve finished, shows what to revisit.</span>
         {hydrated && p.exams?.[course.lang] && <span className="text-sm font-semibold tabular-nums">Best {p.exams[course.lang].best}%</span>}
       </Link>
+      <p className="-mt-5 mb-8 flex max-w-[70ch] flex-wrap gap-x-4 gap-y-1 text-sm">
+        <Link href={`/guide/${course.lang}`} className="underline underline-offset-2">
+          {course.name} handbook
+        </Link>
+        <Link href={`/errors/${course.lang}`} className="underline underline-offset-2">
+          Common {course.name} errors and fixes
+        </Link>
+      </p>
 
       <ol className="relative flex flex-col" aria-label={`${course.name} units`}>
         {course.units.map((u, ui) => {

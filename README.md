@@ -80,6 +80,13 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   slips, text case/spacing, the Total row, and the usual causes per language.
   Engine errors get a plain-language fix with "did you mean" suggestions for
   columns, tables and functions
+- Error glossary per course (`/errors/<lang>`, `src/content/errors.ts`): 12–14
+  standard errors each, with the message as Power BI or the tool shows it, why
+  it happens (with an analogy), how to fix it, and a broken vs fixed example;
+  searchable. When the app shows a matching error, it links straight to the entry
+- The function helper (signature tooltip) is compact by default like Excel's:
+  the arrow shows or hides the details (remembered), × or Esc closes it for
+  that call, and it hides while the autocomplete list is open
 - A correct answer written differently from the reference offers "Compare with
   the model answer", to learn another way to write it
 - Accessibility: colours meet WCAG AA in light and dark mode (text on coloured

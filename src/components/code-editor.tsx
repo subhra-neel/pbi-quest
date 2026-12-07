@@ -85,7 +85,7 @@ const highlight = HighlightStyle.define([
   { tag: t.keyword, color: "var(--py)", fontWeight: "600" },
   { tag: [t.function(t.variableName), t.function(t.propertyName)], color: "var(--sql)" },
   { tag: t.string, color: "var(--m)" },
-  { tag: t.number, color: "var(--dax)" },
+  { tag: t.number, color: "var(--dax-ink)" },
   { tag: t.comment, color: "var(--muted)", fontStyle: "italic" },
   { tag: [t.propertyName], color: "var(--r)" },
   { tag: [t.typeName, t.className], color: "var(--dax-ink)", fontWeight: "600" },

@@ -23,6 +23,8 @@ export interface RunOutput {
   checkError?: string;
   /** Plain-language causes and fixes for an error. */
   tips?: string[];
+  /** Link to the matching entry in the error glossary (/errors/<lang>#id). */
+  glossaryHref?: string;
   ms?: number;
 }
 

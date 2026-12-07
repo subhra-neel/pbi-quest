@@ -34,6 +34,12 @@ export default async function GuidePage({ params }: { params: Promise<{ lang: st
         <header>
           <h1 className="text-[2.1rem] font-bold">{course.name} handbook</h1>
           <p className="max-w-[64ch] text-muted">Every idea from the course, with its analogy and an example. Use it as a cheat sheet when you&rsquo;re writing {course.name} in Power BI.</p>
+          <p className="mt-2 text-sm">
+            <Link href={`/errors/${course.lang}`} className="underline underline-offset-2">
+              Common {course.name} errors
+            </Link>
+            <span className="text-muted"> · what the messages mean and how to fix them</span>
+          </p>
         </header>
         {course.units.map((u, ui) => {
           const concepts = u.lessons.flatMap((l) => l.exercises.filter((e) => e.type === "concept").map((e) => ({ e, lesson: l })));

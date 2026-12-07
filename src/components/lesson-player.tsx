@@ -202,7 +202,7 @@ export function LessonPlayer({
                   <div className="min-w-0">
                     <div className="font-display text-lg font-bold text-bad">{current.type === "code" ? "Not yet" : "Not quite"}</div>
                     {outcome?.message && <p className="max-w-[70ch] whitespace-pre-wrap text-[14.5px] prose-lite">{inline(outcome.message)}</p>}
-                    <FeedbackDetails details={outcome?.details} tips={outcome?.tips} className="mt-1.5" />
+                    <FeedbackDetails details={outcome?.details} tips={outcome?.tips} glossaryHref={outcome?.glossaryHref} className="mt-1.5" />
                   </div>
                 </div>
               )}

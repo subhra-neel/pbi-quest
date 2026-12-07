@@ -74,7 +74,7 @@ export function RunResult({ out, label = "Result" }: { out: RunOutput; label?: s
         <div className="mb-1 font-semibold text-bad">Error</div>
         <pre className="whitespace-pre-wrap font-mono text-[13px] leading-relaxed">{out.error}</pre>
         {out.text && <pre className="mt-2 whitespace-pre-wrap font-mono text-[12.5px] text-muted">{out.text}</pre>}
-        {out.tips && out.tips.length > 0 && <FeedbackDetails tips={out.tips} className="mt-2.5" />}
+        {((out.tips && out.tips.length > 0) || out.glossaryHref) && <FeedbackDetails tips={out.tips} glossaryHref={out.glossaryHref} className="mt-2.5" />}
       </div>
     );
   }

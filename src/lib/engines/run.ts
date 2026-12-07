@@ -7,6 +7,7 @@
 import type { CheckSpec, GradeResult, Lang, ResultTable, RunOutput } from "./types";
 import { gradeOutputs, runDaxPure, runMPure, toCell } from "./pure";
 import { explainError } from "./feedback";
+import { glossaryFor } from "@/content/errors";
 import { createDatabase, friendlySqlError, runSqlOn, type SqlStatic } from "./sql/core";
 import { TABLES } from "@/lib/data/model";
 import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rPackagesFor, rSetupCode, tableCsv } from "./r-scripts";
@@ -39,6 +40,10 @@ export async function runCode(lang: Lang, code: string, spec: CheckSpec = {}): P
   }
   out.ms = Math.round(performance.now() - t0);
   if (!out.ok && out.error && !out.tips) out.tips = explainError(lang, out.error, code);
+  if (!out.ok && out.error) {
+    const g = glossaryFor(lang, out.error);
+    if (g) out.glossaryHref = `/errors/${lang}#${g.id}`;
+  }
   return out;
 }
 
