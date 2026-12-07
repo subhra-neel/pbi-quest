@@ -16,8 +16,8 @@ export type Row = Record<string, Cell>;
 export interface SourceTable {
   name: string;
   description: string;
-  /** "sales" = the original practice model; "planning" = inventory, finance and cash. */
-  area: "sales" | "planning";
+  /** "sales" = the original practice model; "planning" = inventory, finance and cash; "user" = your own data. */
+  area: "sales" | "planning" | "user";
   columns: { name: string; type: ColType }[];
   rows: Row[];
 }
@@ -404,3 +404,13 @@ export function getTable(name: string): SourceTable {
 
 /** The tables learners see by default in data previews and the explorer. */
 export const MODEL_TABLES = ["Sales", "Product", "Customer", "Date"];
+
+/** Bumped whenever your own tables change, so engines that cache tables (Python, R) reload them. */
+export let DATA_VERSION = 0;
+
+/** Replace the learner's own tables (area "user") in the shared table list every engine reads. */
+export function setUserTables(tables: SourceTable[]) {
+  for (let i = TABLES.length - 1; i >= 0; i--) if (TABLES[i].area === "user") TABLES.splice(i, 1);
+  TABLES.push(...tables.map((t) => ({ ...t, area: "user" as const })));
+  DATA_VERSION++;
+}

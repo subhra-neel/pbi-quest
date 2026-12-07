@@ -37,7 +37,7 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
 
 ## Features
 
-- 138 lessons across 53 units — including business-metrics units in every
+- 143 lessons across 54 units — including business-metrics units in every
   course (inventory turnover, days of cover, supplier on-time %, forecast
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
@@ -80,6 +80,22 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   slips, text case/spacing, the Total row, and the usual causes per language.
   Engine errors get a plain-language fix with "did you mean" suggestions for
   columns, tables and functions
+- Your own data (Playground → Your data, `src/lib/user-data.ts`): load CSV, TSV
+  or Excel files (each sheet a table, up to 100,000 rows); types are detected
+  (numbers with thousands separators, day/month or month/day dates, true/false);
+  a column profile shows types, blanks, distinct values, min/max/average and the
+  most common value; "Start analysing" writes starter code in the current
+  language. Tables are kept in this browser (IndexedDB), never uploaded, and
+  every engine (DAX, M, SQL, Python, R) can query them by name
+- Export: every result table can be copied (pastes as a real table into Excel,
+  PowerPoint or Word) or downloaded as CSV; charts can be copied or downloaded
+  as PNG
+- DAX unit 17, Presentation-ready measures: FORMAT for captions, dynamic titles,
+  variance labels with arrows, colour measures for conditional formatting,
+  Top N share and Top 3 / Others, insight sentences, action titles and chart choice
+- Analyst's playbook (`/playbook`): nine steps from a business question to a
+  slide, with checklists kept in the browser and an insight builder that writes
+  the action title and summary
 - Error glossary per course (`/errors/<lang>`, `src/content/errors.ts`): 12–14
   standard errors each, with the message as Power BI or the tool shows it, why
   it happens (with an analogy), how to fix it, and a broken vs fixed example;

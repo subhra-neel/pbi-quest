@@ -40,6 +40,12 @@ export default async function GuidePage({ params }: { params: Promise<{ lang: st
             </Link>
             <span className="text-muted"> · what the messages mean and how to fix them</span>
           </p>
+          <p className="mt-1 text-sm">
+            <Link href="/playbook" className="underline underline-offset-2">
+              Analyst&rsquo;s playbook
+            </Link>
+            <span className="text-muted"> · from a business question to a slide</span>
+          </p>
         </header>
         {course.units.map((u, ui) => {
           const concepts = u.lessons.flatMap((l) => l.exercises.filter((e) => e.type === "concept").map((e) => ({ e, lesson: l })));

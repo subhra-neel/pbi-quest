@@ -50,7 +50,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const { user, enabled, sync } = useAuth();
   const active = (href: string, match?: string) =>
-    href === "/" ? path === "/" || path.startsWith("/learn") : path.startsWith(match ?? href) || (match === "/guide" && path.startsWith("/errors"));
+    href === "/" ? path === "/" || path.startsWith("/learn") : path.startsWith(match ?? href) || (match === "/guide" && (path.startsWith("/errors") || path.startsWith("/playbook")));
 
   return (
     <div className="min-h-dvh md:grid md:grid-cols-[232px_1fr] md:bg-[linear-gradient(to_right,var(--surface)_232px,transparent_232px)]">

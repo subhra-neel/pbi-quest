@@ -1,5 +1,7 @@
 "use client";
+import { useState } from "react";
 import type { Cell, ResultTable, RunOutput } from "@/lib/engines/types";
+import { copyImage, copyTable, download, downloadDataUrl, tableToCsv } from "@/lib/export";
 
 export function formatCell(v: Cell): string {
   if (v === null) return "";
@@ -67,6 +69,34 @@ export function MatrixTable({ table, max = 200, caption }: { table: ResultTable;
 
 import { FeedbackDetails } from "./feedback-view";
 
+/** Small action buttons that confirm what happened ("Copied") for a moment. */
+function ActionButton({ label, done, onClick }: { label: string; done: string; onClick: () => Promise<boolean | void> | boolean | void }) {
+  const [state, setState] = useState<"idle" | "done" | "failed">("idle");
+  return (
+    <button
+      type="button"
+      onClick={async () => {
+        const ok = (await onClick()) !== false;
+        setState(ok ? "done" : "failed");
+        setTimeout(() => setState("idle"), 1800);
+      }}
+      className="rounded-md border border-line px-2 py-0.5 text-xs font-medium text-muted hover:border-line-strong hover:text-ink"
+    >
+      <span aria-live="polite">{state === "done" ? done : state === "failed" ? "Couldn't copy here: use Download" : label}</span>
+    </button>
+  );
+}
+
+/** Export bar for a result table: copy for Excel/PowerPoint, download CSV. */
+export function TableActions({ table, name = "result" }: { table: ResultTable; name?: string }) {
+  return (
+    <div className="flex flex-wrap gap-1.5">
+      <ActionButton label="Copy table" done="Copied: paste into Excel or PowerPoint" onClick={() => copyTable(table, formatCell)} />
+      <ActionButton label="Download CSV" done="Downloaded" onClick={() => download(`${name}.csv`, tableToCsv(table))} />
+    </div>
+  );
+}
+
 export function RunResult({ out, label = "Result" }: { out: RunOutput; label?: string }) {
   if (!out.ok) {
     return (
@@ -91,6 +121,9 @@ export function RunResult({ out, label = "Result" }: { out: RunOutput; label?: s
             </span>
           </div>
           <MatrixTable table={out.table} caption={label} />
+          <div className="mt-1.5">
+            <TableActions table={out.table} />
+          </div>
         </div>
       )}
       {out.text && (
@@ -99,8 +132,14 @@ export function RunResult({ out, label = "Result" }: { out: RunOutput; label?: s
         </pre>
       )}
       {out.image && (
-        // eslint-disable-next-line @next/next/no-img-element
-        <img src={out.image} alt="Chart produced by your code" className="max-w-full rounded-lg border border-line bg-white" />
+        <figure className="flex flex-col gap-1.5">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={out.image} alt="Chart produced by your code" className="max-w-full rounded-lg border border-line bg-white" />
+          <div className="flex flex-wrap gap-1.5">
+            <ActionButton label="Copy chart" done="Copied: paste onto a slide" onClick={() => copyImage(out.image!)} />
+            <ActionButton label="Download PNG" done="Downloaded" onClick={() => downloadDataUrl("chart.png", out.image!)} />
+          </div>
+        </figure>
       )}
       {!out.table && !out.text && !out.image && <div className="text-sm text-muted">Ran with no output. Assign your answer to result to see it.</div>}
     </div>

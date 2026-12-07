@@ -9,7 +9,7 @@ import { gradeOutputs, runDaxPure, runMPure, toCell } from "./pure";
 import { explainError } from "./feedback";
 import { glossaryFor } from "@/content/errors";
 import { createDatabase, friendlySqlError, runSqlOn, type SqlStatic } from "./sql/core";
-import { TABLES } from "@/lib/data/model";
+import { DATA_VERSION, TABLES } from "@/lib/data/model";
 import { parseCsv, rCell, rCheckCode, rFinishCode, rLoadCode, rPackagesFor, rSetupCode, tableCsv } from "./r-scripts";
 
 export { rPackagesFor, tableCsv };
@@ -124,6 +124,7 @@ let pyWorker: Worker | null = null;
 let pyMsg = 0;
 let pyWarm = false;
 let pyTablesSent = false;
+let pySentVersion = -1;
 const pyPending = new Map<number, (v: PyReply) => void>();
 
 interface PyReply {
@@ -225,10 +226,15 @@ export function isWarm(lang: Lang, code = "") {
 async function runPython(code: string, spec: CheckSpec): Promise<RunOutput> {
   const timeout = pyWarm ? 20000 : 120000;
   // The practice tables are sent once; the worker keeps them for later runs.
-  const tables = pyTablesSent ? undefined : tablesPayload();
+  // (and again whenever your own tables change).
+  const tables = pyTablesSent && pySentVersion === DATA_VERSION ? undefined : tablesPayload();
+  const sentVersion = DATA_VERSION;
   const r = await pyCall({ type: "run", code, tables, dataset: spec.dataset ?? "Sales", resultVar: spec.resultVar ?? "result", check: spec.chartCheck ?? null }, timeout);
   if (r.ok) pyWarm = true;
-  if (pyWorker) pyTablesSent = true;
+  if (pyWorker) {
+    pyTablesSent = true;
+    pySentVersion = sentVersion;
+  }
   if (!r.ok) return { ok: false, error: r.error, text: r.stdout };
   const out: RunOutput = { ok: true, text: r.stdout?.trimEnd() || undefined, image: r.image ?? undefined, checkError: r.check ?? undefined };
   if (r.result?.kind === "table") out.table = { columns: r.result.columns, rows: r.result.rows.map((row) => row.map(toCell)) };
@@ -256,6 +262,16 @@ interface WebRInstance {
 const WEBR_URLS = ["https://webr.r-wasm.org/v0.5.4/webr.mjs", "https://webr.r-wasm.org/latest/webr.mjs"];
 let webRPromise: Promise<WebRInstance> | null = null;
 let rReady = false;
+let rVersion = -1;
+
+/** Your own tables changed since R loaded its copy: write them again and reload. */
+async function syncRTables(webR: WebRInstance) {
+  if (rVersion === DATA_VERSION) return;
+  const enc = new TextEncoder();
+  for (const t of TABLES) if (t.area === "user") await webR.FS.writeFile(`/tmp/${t.name}.csv`, enc.encode(tableCsv(t.name)));
+  await webR.evalRVoid(rLoadCode());
+  rVersion = DATA_VERSION;
+}
 
 const dynImport = new Function("u", "return import(u)") as (u: string) => Promise<{ WebR: new (o?: object) => WebRInstance }>;
 
@@ -271,6 +287,7 @@ async function getWebR(): Promise<WebRInstance> {
           const enc = new TextEncoder();
           for (const t of TABLES) await webR.FS.writeFile(`/tmp/${t.name}.csv`, enc.encode(tableCsv(t.name)));
           await webR.evalRVoid(rLoadCode());
+          rVersion = DATA_VERSION;
           rReady = true;
           return webR;
         } catch (e) {
@@ -287,6 +304,7 @@ async function getWebR(): Promise<WebRInstance> {
 
 async function runR(code: string, spec: CheckSpec): Promise<RunOutput> {
   const webR = await getWebR();
+  await syncRTables(webR);
   const pkgProblem = await ensureRPackages(webR, rPackagesFor(code));
   if (pkgProblem) return { ok: false, error: pkgProblem };
   const resultVar = spec.resultVar ?? "result";

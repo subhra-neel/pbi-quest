@@ -132,11 +132,12 @@ export default function Home() {
         </div>
       </section>
 
-      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         <QuickLink href="/projects" title="Projects" text="Business cases solved end to end across languages, then rebuilt in Power BI Desktop." />
-        <QuickLink href="/playground" title="Playground" text="Write any DAX, M, SQL, Python or R against the practice model." />
+        <QuickLink href="/playground" title="Playground" text="Write any DAX, M, SQL, Python or R against the practice model, or load your own CSV or Excel file." />
         <QuickLink href="/dataset" title="Dataset" text="Sales, stock, purchasing, budgets and cash — with downloads for Power BI Desktop." />
         <QuickLink href="/guide/dax" title="Handbook" text="Every concept and analogy from the courses, in one place." />
+        <QuickLink href="/playbook" title="Analyst's playbook" text="From a business question to a slide: checklists and an insight builder for real work." />
       </section>
     </div>
   );

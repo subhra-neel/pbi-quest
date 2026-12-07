@@ -3,13 +3,14 @@ import { useEffect, useState } from "react";
 import { CodeEditor } from "@/components/code-editor";
 import { RunResult } from "@/components/result-view";
 import { DataPreview } from "@/components/data-preview";
+import { UserDataPanel } from "@/components/user-data-panel";
 import { LangMark } from "@/components/lang-mark";
 import { IconPlay } from "@/components/icons";
 import type { CheckSpec, Lang, RunOutput } from "@/lib/engines/types";
 import { isWarm, runCode, warmUp } from "@/lib/engines/run";
 import { LANGS, LANG_META } from "@/lib/langs";
 import { getProgress, update } from "@/lib/store";
-import { TABLES } from "@/lib/data/model";
+import { TABLES, type SourceTable } from "@/lib/data/model";
 import { parseProgram } from "@/lib/engines/dax/parser";
 
 const SAMPLES: Record<Lang, string> = {
@@ -64,6 +65,8 @@ export default function Playground() {
   const [busy, setBusy] = useState(false);
   const [rows, setRows] = useState("Product[Category]");
   const [dataset, setDataset] = useState("Sales");
+  const [userTables, setUserTablesState] = useState<SourceTable[]>([]);
+  const userGroupable = userTables.flatMap((t) => t.columns.filter((c) => c.type === "text" || c.type === "date" || c.type === "bool").map((c) => `${t.name}[${c.name}]`));
 
   useEffect(() => {
     if (!isWarm(lang)) warmUp(lang).catch(() => {});
@@ -106,7 +109,7 @@ export default function Playground() {
     <div className="flex flex-col gap-5">
       <div>
         <h1 className="text-[2rem] font-bold">Playground</h1>
-        <p className="max-w-[64ch] text-muted">Free practice against the bike-shop model. Everything runs in your browser; your code is kept as a draft per language.</p>
+        <p className="max-w-[64ch] text-muted">Free practice against the bike-shop model, or load your own CSV or Excel file below and analyse it in any of the five languages. Everything runs in your browser; your code is kept as a draft per language.</p>
       </div>
       <div className="flex flex-wrap gap-2" role="tablist" aria-label="Language">
         {LANGS.map((l) => (
@@ -129,7 +132,7 @@ export default function Playground() {
                 <span className="text-muted">Matrix rows</span>
                 <select value={rows} onChange={(e) => setRows(e.target.value)} className="rounded-md border border-line bg-surface px-2 py-1">
                   <option value="">(none — card)</option>
-                  {GROUPABLE.map((g) => (
+                  {[...userGroupable, ...GROUPABLE].map((g) => (
                     <option key={g}>{g}</option>
                   ))}
                 </select>
@@ -139,7 +142,7 @@ export default function Playground() {
               <label className="flex items-center gap-2 text-sm">
                 <span className="text-muted">dataset =</span>
                 <select value={dataset} onChange={(e) => setDataset(e.target.value)} className="rounded-md border border-line bg-surface px-2 py-1">
-                  {TABLES.map((t) => (
+                  {[...userTables, ...TABLES.filter((t) => t.area !== "user")].map((t) => (
                     <option key={t.name}>{t.name}</option>
                   ))}
                 </select>
@@ -152,6 +155,21 @@ export default function Playground() {
         </div>
         <div className="min-w-0">{out ? <RunResult out={out} /> : <div className="grid h-full min-h-[200px] place-items-center rounded-xl border border-dashed border-line-strong text-sm text-muted">Press Run (or Ctrl/⌘ + Enter).</div>}</div>
       </div>
+      <UserDataPanel
+        lang={lang}
+        onChange={(ts) => {
+          setUserTablesState(ts);
+          if (!ts.some((t) => t.name === dataset) && !TABLES.some((t) => t.name === dataset)) setDataset("Sales");
+        }}
+        onInsert={(code) => {
+          save(code);
+          setOut(null);
+          const m = code.match(/^# dataset = (\w+)/);
+          if (m) setDataset(m[1]);
+          if (lang === "dax") setRows("");
+        }}
+        onUseAsDataset={setDataset}
+      />
       <DataPreview tables={["Sales", "Product", "Customer", "Date", "Targets", "RawOrders"]} rows={10} />
     </div>
   );
