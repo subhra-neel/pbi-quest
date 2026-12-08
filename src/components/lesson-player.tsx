@@ -10,6 +10,7 @@ import { ACHIEVEMENTS, clearMistake, completeLesson, loseHeart, recordMistake, r
 import { LANG_META } from "@/lib/langs";
 import { inline } from "./markdown";
 import { FeedbackDetails } from "./feedback-view";
+import { dropRequeued, requeueMissed } from "@/lib/session-queue";
 
 type Phase = "answering" | "checking" | "correct" | "wrong";
 
@@ -49,6 +50,8 @@ export function LessonPlayer({
   const checkRef = useRef<(() => Promise<CheckOutcome> | CheckOutcome) | null>(null);
   const [canCheck, setCanCheck] = useState(false);
   const failedOnce = useRef(new Set<string>());
+  /** Exercises already sent to the back of the queue; each returns at most once, so a lesson always ends. */
+  const requeued = useRef(new Set<string>());
   const [correctIds, setCorrectIds] = useState<string[]>([]);
 
   const setCheck = useCallback((fn: (() => Promise<CheckOutcome> | CheckOutcome) | null) => {
@@ -90,19 +93,23 @@ export function LessonPlayer({
     setOutcome(res);
     if (res.correct) {
       if (current.type === "code" && res.solvedCode) setSolved((s) => s + 1);
-      if (practice) clearMistake(current.id);
+      if (res.revealed) {
+        // The solution was shown: no credit, and it goes to Fix mistakes and the
+        // spaced review, but the learner moves on rather than being asked again.
+        setMistakes((m) => m + 1);
+        recordMistake(current.id);
+        failedOnce.current.add(current.id);
+      } else if (practice) clearMistake(current.id);
       setCorrectIds((ids) => (ids.includes(current.id) ? ids : [...ids, current.id]));
       setPhase("correct");
     } else {
       setPhase("wrong");
-      if (!isConcept) {
-        setMistakes((m) => m + 1);
-        recordMistake(current.id);
-        failedOnce.current.add(current.id);
-        if (heartsOn) loseHeart();
-        // Duolingo-style: missed items come back at the end.
-        setQueue((q) => [...q, q[pos]]);
-      }
+      setMistakes((m) => m + 1);
+      recordMistake(current.id);
+      failedOnce.current.add(current.id);
+      if (heartsOn) loseHeart();
+      // Duolingo-style: a missed item comes back at the end, but only once.
+      setQueue((q) => requeueMissed(q, pos, current.id, requeued.current));
     }
   }, [phase, current, heartsOn, practice, pos, goNext]);
 
@@ -111,9 +118,10 @@ export function LessonPlayer({
     goNext();
   }, [phase, goNext]);
 
-  // Code challenges allow another try without moving on.
+  // Code challenges allow another try without moving on. They're redoing it now,
+  // so drop the copy that was queued for the end (if one was added).
   const retry = () => {
-    setQueue((q) => q.slice(0, -1));
+    setQueue((q) => dropRequeued(q, pos));
     setPhase("answering");
     setOutcome(null);
   };

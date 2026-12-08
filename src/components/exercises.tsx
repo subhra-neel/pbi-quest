@@ -355,10 +355,13 @@ export function CodeChallenge({ ex, lang, locked, setCheck }: ExerciseProps) {
             if (g.user) setOut(g.user);
             if (!g.pass) setFails((f) => f + 1);
             return {
-              correct: g.pass && !revealed,
+              // A pass is a pass: after the solution was shown it earns no credit
+              // (solvedCode) and is recorded as a mistake, but it must not keep
+              // failing, or there is no way to move on.
+              correct: g.pass,
               solvedCode: g.pass && !revealed,
-              revealed,
-              message: g.pass ? (revealed ? "That's the solution — you'll see this one again in review." : c.explain ?? g.message) : g.message,
+              revealed: revealed && g.pass,
+              message: g.pass ? (revealed ? "That's the solution. It's saved to Fix mistakes, so you can write it yourself later." : c.explain ?? g.message) : g.message,
               modelAnswer: g.pass && !revealed && squash(src) !== squash(c.solution) ? c.solution : undefined,
               details: g.details,
               tips: g.pass ? undefined : g.tips,
