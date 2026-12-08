@@ -118,6 +118,11 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   with axe-core on every page
 - A crash shows a friendly error screen (progress is safe) and is reported to
   `pbi_lesson_issues` as `app-crash`
+- Revealing the solution ("Show solution", offered after 2 fails or all hints)
+  earns no XP and no solved-code credit and is recorded in Fix mistakes and the
+  spaced review, but a pass still counts as a pass, so the learner moves on
+- A missed exercise returns once at the end of the lesson and never more than
+  once, so a lesson always ends (`src/lib/session-queue.ts`)
 - Hint ladder for every hands-on exercise (`src/lib/hints.ts`): the lesson's
   hints, then the functions and keywords you'll need (from the function
   reference), the solution's first new line, then a compare-with-target step
