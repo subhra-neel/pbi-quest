@@ -141,3 +141,22 @@ export const IconCalendar = ({ size, ...p }: P) => (
     <path d="m9 15 2 2 4-4" />
   </svg>
 );
+export const IconSearch = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m20 20-4.2-4.2" />
+  </svg>
+);
+/** Two stacked cards: flashcards. */
+export const IconCards = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <rect x="3" y="7" width="13" height="14" rx="2" />
+    <path d="M8 3h11a2 2 0 0 1 2 2v12" />
+  </svg>
+);
+export const IconNotes = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M6 3h9l4 4v14H6z" />
+    <path d="M14 3v5h5M9 12h7M9 16h5" />
+  </svg>
+);

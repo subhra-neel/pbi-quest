@@ -8,6 +8,7 @@ import { CodeEditor } from "@/components/code-editor";
 import { MatrixTable } from "@/components/result-view";
 import { IconBolt, IconFlame, IconPractice } from "@/components/icons";
 import { DailyCard } from "@/components/daily-card";
+import { FlashcardsCard } from "@/components/flashcards-card";
 import { mistakesInScope } from "@/lib/scope";
 import { dueLessons, liveStreak, today, update, useHydrated, useProgress } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
@@ -75,6 +76,8 @@ export default function Home() {
       )}
 
       {!isNew && <DailyCard />}
+
+      {!isNew && <FlashcardsCard />}
 
       {!isNew && due > 0 && (
         <Link href="/review?mode=due" className="flex items-center gap-4 rounded-2xl border border-line bg-surface px-5 py-4 hover:border-line-strong">

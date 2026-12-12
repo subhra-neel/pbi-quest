@@ -32,10 +32,12 @@ export function Markdown({ text, className = "" }: { text: string; className?: s
 }
 
 export function inline(s: string): ReactNode {
-  const parts = s.split(/(`[^`]+`|\*\*[^*]+\*\*)/g);
+  // `code`, **bold** and *emphasis* (a lone * between words, as in a * b, stays as it is).
+  const parts = s.split(/(`[^`]+`|\*\*[^*]+\*\*|(?<![\w*])\*(?=[^\s*)])[^*\n]+?(?<=[^\s(])\*(?![\w*]))/g);
   return parts.map((p, i) => {
     if (p.startsWith("`") && p.endsWith("`")) return <code key={i} className={p.length > 40 ? "code-long" : undefined}>{p.slice(1, -1)}</code>;
     if (p.startsWith("**") && p.endsWith("**")) return <strong key={i}>{p.slice(2, -2)}</strong>;
+    if (p.length > 2 && p.startsWith("*") && p.endsWith("*")) return <em key={i}>{p.slice(1, -1)}</em>;
     return <Fragment key={i}>{p}</Fragment>;
   });
 }

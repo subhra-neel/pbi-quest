@@ -1,16 +1,21 @@
 "use client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ExerciseWithId } from "@/content/types";
 import type { Lang } from "@/lib/engines/types";
 import { Exercise, type CheckOutcome } from "./exercises";
-import { IconBolt, IconCheck, IconFlame, IconHeart, IconTrophy, IconX } from "./icons";
+import { IconBolt, IconCards, IconCheck, IconFlame, IconHeart, IconNotes, IconTrophy, IconX } from "./icons";
 import { ACHIEVEMENTS, clearMistake, completeLesson, loseHeart, recordMistake, refillHearts, nextHeartIn, useHydrated, useProgress, type Reward } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
 import { inline } from "./markdown";
 import { FeedbackDetails } from "./feedback-view";
 import { dropRequeued, requeueMissed } from "@/lib/session-queue";
+import { findExercise } from "@/content";
+import { warmUp } from "@/lib/engines/run";
+import { LeaveDialog, LessonNotes } from "./lesson-notes";
+
+type Concept = Extract<ExerciseWithId, { type: "concept" }>;
 
 type Phase = "answering" | "checking" | "correct" | "wrong";
 
@@ -53,6 +58,25 @@ export function LessonPlayer({
   /** Exercises already sent to the back of the queue; each returns at most once, so a lesson always ends. */
   const requeued = useRef(new Set<string>());
   const [correctIds, setCorrectIds] = useState<string[]>([]);
+  const [notesOpen, setNotesOpen] = useState(false);
+  const [leaveAsk, setLeaveAsk] = useState(false);
+  const router = useRouter();
+
+  // Start the Python / R / SQL engines as soon as the lesson opens, so they are
+  // ready by the time you reach the hands-on step instead of loading then.
+  useEffect(() => {
+    const byLang = new Map<Lang, string[]>();
+    for (const e of exercises) {
+      if (e.type !== "code") continue;
+      const l = langOf(e.id, lang);
+      if (l === "python" || l === "r" || l === "sql") byLang.set(l, [...(byLang.get(l) ?? []), e.solution]);
+    }
+    if (!byLang.size) return;
+    const t = window.setTimeout(() => {
+      for (const [l, code] of byLang) warmUp(l, code.join("\n")).catch(() => {});
+    }, 800);
+    return () => window.clearTimeout(t);
+  }, [exercises, lang]);
 
   const setCheck = useCallback((fn: (() => Promise<CheckOutcome> | CheckOutcome) | null) => {
     checkRef.current = fn;
@@ -60,6 +84,7 @@ export function LessonPlayer({
   }, []);
 
   const current = exercises[queue[pos]];
+  const notes = useMemo(() => notesFor(current, lessonId), [current, lessonId]);
   const hearts = refillHearts(progress).hearts.count;
   const heartsOn = progress.settings.hearts && !practice;
   const outOfHearts = hydrated && heartsOn && hearts <= 0 && phase !== "wrong";
@@ -128,8 +153,15 @@ export function LessonPlayer({
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey) return;
+      if (notesOpen || leaveAsk) return;
       const tgt = e.target as HTMLElement | null;
+      const typing = !!tgt?.closest(".cm-editor") || tgt?.tagName === "TEXTAREA" || tgt?.tagName === "INPUT";
+      if ((e.key === "n" || e.key === "N") && !typing && !e.metaKey && !e.ctrlKey && !e.altKey && notes.length) {
+        e.preventDefault();
+        setNotesOpen(true);
+        return;
+      }
+      if (e.key !== "Enter" || e.shiftKey || e.metaKey || e.ctrlKey) return;
       if (tgt?.closest(".cm-editor") || tgt?.tagName === "TEXTAREA") return;
       if (tgt?.tagName === "BUTTON" && phase === "answering") return;
       e.preventDefault();
@@ -138,9 +170,24 @@ export function LessonPlayer({
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [phase, check, advance]);
+  }, [phase, check, advance, notesOpen, leaveAsk, notes.length]);
 
-  if (reward) return <Complete reward={reward} lang={lang} title={title} mistakes={mistakes} backHref={backHref} nextHref={nextHref} practice={practice} />;
+  if (reward)
+    return (
+      <Complete
+        reward={reward}
+        lang={lang}
+        title={title}
+        mistakes={mistakes}
+        backHref={backHref}
+        nextHref={nextHref}
+        practice={practice}
+        lessonId={lessonId}
+        concepts={practice ? [] : exercises.filter((e): e is Concept => e.type === "concept")}
+      />
+    );
+
+  const started = pos > 0 || phase !== "answering";
 
   const accent = LANG_META[lang].color;
   const isCode = current?.type === "code";
@@ -149,12 +196,34 @@ export function LessonPlayer({
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-20 border-b border-line bg-canvas/95 backdrop-blur">
         <div className="mx-auto flex max-w-[1100px] items-center gap-4 px-4 py-3">
-          <Link href={backHref} aria-label="Leave lesson" className="rounded-lg p-1.5 text-muted hover:bg-sunk hover:text-ink">
+          <Link
+            href={backHref}
+            aria-label="Leave lesson"
+            onClick={(e) => {
+              if (!started) return;
+              e.preventDefault();
+              setLeaveAsk(true);
+            }}
+            className="rounded-lg p-1.5 text-muted hover:bg-sunk hover:text-ink"
+          >
             <IconX size={22} />
           </Link>
           <div className="h-3.5 flex-1 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuenow={Math.round(pct)} aria-valuemin={0} aria-valuemax={100} aria-label="Lesson progress">
             <div className="h-full rounded-full transition-[width] duration-500" style={{ width: `${pct}%`, background: accent }} />
           </div>
+          {notes.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setNotesOpen(true)}
+              className="flex items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 py-1.5 text-sm font-semibold text-muted hover:border-line-strong hover:text-ink"
+              aria-label={`Notes: ${notes.length} concept card${notes.length === 1 ? "" : "s"} from this lesson (N)`}
+              title="Re-read this lesson's ideas (N)"
+            >
+              <IconNotes size={17} />
+              <span className="hidden sm:inline">Notes</span>
+              <kbd className="hidden rounded border border-line px-1 text-[10px] font-medium sm:inline">N</kbd>
+            </button>
+          )}
           {heartsOn && (
             <span className="flex items-center gap-1.5 font-semibold tabular-nums" aria-label={`${hearts} hearts`}>
               <IconHeart size={22} className="text-heart" />
@@ -245,8 +314,28 @@ export function LessonPlayer({
           </div>
         </footer>
       )}
+      <LessonNotes open={notesOpen} onClose={() => setNotesOpen(false)} concepts={notes} lang={current ? langOf(current.id, lang) : lang} lessonTitle={notesTitle(current, title)} />
+      {leaveAsk && <LeaveDialog onStay={() => setLeaveAsk(false)} onLeave={() => router.push(backHref)} />}
     </div>
   );
+}
+
+/**
+ * Concept cards to show in Notes: the ones from the lesson the current exercise
+ * comes from. Inside that lesson, only the ones you've reached (no spoilers);
+ * in a review session, all of them.
+ */
+function notesFor(current: ExerciseWithId | undefined, playingLessonId: string): Concept[] {
+  if (!current) return [];
+  const hit = findExercise(current.id);
+  if (!hit) return [];
+  const list = hit.lesson.exercises;
+  const upTo = hit.lesson.id === playingLessonId ? list.findIndex((e) => e.id === current.id) : list.length - 1;
+  return list.slice(0, upTo + 1).filter((e): e is Concept => e.type === "concept");
+}
+
+function notesTitle(current: ExerciseWithId | undefined, fallback: string): string {
+  return (current && findExercise(current.id)?.lesson.title) || fallback;
 }
 
 function langOf(id: string, fallback: Lang): Lang {
@@ -285,7 +374,27 @@ function OutOfHearts({ backHref }: { backHref: string }) {
   );
 }
 
-function Complete({ reward, lang, title, mistakes, backHref, nextHref, practice }: { reward: Reward; lang: Lang; title: string; mistakes: number; backHref: string; nextHref?: string; practice: boolean }) {
+function Complete({
+  reward,
+  lang,
+  title,
+  mistakes,
+  backHref,
+  nextHref,
+  practice,
+  lessonId,
+  concepts,
+}: {
+  reward: Reward;
+  lang: Lang;
+  title: string;
+  mistakes: number;
+  backHref: string;
+  nextHref?: string;
+  practice: boolean;
+  lessonId: string;
+  concepts: Concept[];
+}) {
   const router = useRouter();
   useEffect(() => {
     if (practice) import("@/lib/store").then((s) => s.gainHeart());
@@ -325,6 +434,25 @@ function Complete({ reward, lang, title, mistakes, backHref, nextHref, practice 
           ))}
         </div>
       )}
+      {concepts.length > 0 && (
+        <section className="rise w-full rounded-xl border border-line bg-surface p-4 text-left" style={{ animationDelay: "360ms" }} aria-labelledby="learned-h">
+          <h2 id="learned-h" className="mb-2 text-sm font-semibold text-muted">
+            What you learned
+          </h2>
+          <ul className="flex flex-col gap-2.5">
+            {concepts.map((c) => (
+              <li key={c.id} className="text-[14.5px] leading-snug">
+                <span className="font-semibold">{c.title}</span>
+                {c.analogy && <span className="text-muted"> — {inline(firstSentence(c.analogy))}</span>}
+              </li>
+            ))}
+          </ul>
+          <Link href={`/revise?lesson=${lessonId}`} className="mt-3 inline-flex items-center gap-1.5 text-sm font-semibold underline underline-offset-2">
+            <IconCards size={16} />
+            Lock it in: 1-minute flashcard recap
+          </Link>
+        </section>
+      )}
       {practice && <p className="text-sm text-muted">+1 heart for practising.</p>}
       <div className="flex w-full flex-col gap-2 sm:flex-row">
         <Link href={backHref} className="flex-1 rounded-xl border-2 border-line bg-surface px-5 py-3 font-semibold">
@@ -338,6 +466,11 @@ function Complete({ reward, lang, title, mistakes, backHref, nextHref, practice 
       </div>
     </main>
   );
+}
+
+function firstSentence(s: string): string {
+  const m = s.match(/^.*?[.!?](\s|$)/);
+  return (m ? m[0] : s).trim();
 }
 
 function Stat({ icon, value, label }: { icon: React.ReactNode; value: string; label: string }) {

@@ -2,7 +2,8 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import type { ReactNode } from "react";
-import { IconBolt, IconBook, IconFlame, IconHeart, IconHome, IconModel, IconPractice, IconProject, IconTerminal, IconUser } from "./icons";
+import { IconBolt, IconBook, IconCards, IconFlame, IconHeart, IconHome, IconModel, IconPractice, IconProject, IconTerminal, IconUser } from "./icons";
+import { SearchButton } from "./command-palette";
 import { liveStreak, MAX_HEARTS, refillHearts, useHydrated, useProgress } from "@/lib/store";
 import { useAuth } from "@/lib/sync";
 import { LANGS, LANG_META } from "@/lib/langs";
@@ -11,6 +12,7 @@ import { LangMark } from "./lang-mark";
 const NAV = [
   { href: "/", label: "Learn", icon: IconHome },
   { href: "/practice", label: "Practice", icon: IconPractice },
+  { href: "/revise", label: "Flashcards", icon: IconCards },
   { href: "/projects", label: "Projects", icon: IconProject },
   { href: "/playground", label: "Playground", icon: IconTerminal },
   { href: "/dataset", label: "Dataset", icon: IconModel },
@@ -112,14 +114,14 @@ export function AppShell({ children }: { children: ReactNode }) {
             <Logo />
             <span className="font-display text-lg font-bold">PBI Quest</span>
           </Link>
-          <div className="hidden md:block" />
-          <StatsBar />
+          <SearchButton />
+          <StatsBar compact />
         </header>
         <main className="mx-auto w-full max-w-[1120px] flex-1 px-4 py-6 md:px-8 md:py-8">{children}</main>
       </div>
 
       <nav className="fixed inset-x-0 bottom-0 z-30 grid grid-cols-6 border-t border-line bg-surface md:hidden" aria-label="Main">
-        {NAV.filter((n) => n.href !== "/dataset").map(({ href, label, icon: Icon, match }) => (
+        {NAV.filter((n) => n.href !== "/dataset" && n.href !== "/revise").map(({ href, label, icon: Icon, match }) => (
           <Link
             key={href}
             href={href}

@@ -46,6 +46,12 @@ export default async function GuidePage({ params }: { params: Promise<{ lang: st
             </Link>
             <span className="text-muted"> · from a business question to a slide</span>
           </p>
+          <p className="mt-1 text-sm">
+            <Link href={`/revise?lang=${course.lang}`} className="underline underline-offset-2">
+              {course.name} flashcards
+            </Link>
+            <span className="text-muted"> · revise these ideas from finished lessons in a few minutes</span>
+          </p>
         </header>
         {course.units.map((u, ui) => {
           const concepts = u.lessons.flatMap((l) => l.exercises.filter((e) => e.type === "concept").map((e) => ({ e, lesson: l })));
@@ -59,7 +65,7 @@ export default async function GuidePage({ params }: { params: Promise<{ lang: st
               <div className="flex flex-col gap-6">
                 {concepts.map(({ e, lesson }) =>
                   e.type === "concept" ? (
-                    <div key={e.id} className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-5">
+                    <div key={e.id} id={e.id} className="flex scroll-mt-24 flex-col gap-3 rounded-xl border border-line bg-surface p-5 target:border-ink">
                       <div className="flex flex-wrap items-baseline justify-between gap-2">
                         <h3 className="text-lg font-bold">{e.title}</h3>
                         <Link href={`/lesson/${lesson.id}`} className="text-sm text-muted underline underline-offset-2 hover:text-ink">

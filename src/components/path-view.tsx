@@ -1,9 +1,10 @@
 "use client";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
 import type { Course } from "@/content/types";
 import { useHydrated, useProgress, type Progress } from "@/lib/store";
 import { LANG_META } from "@/lib/langs";
-import { IconCheck, IconLock, IconPlay, IconTable, IconTrophy } from "./icons";
+import { IconCards, IconCheck, IconChevron, IconLock, IconPlay, IconTable, IconTrophy } from "./icons";
 import { LangMark } from "./lang-mark";
 
 export function lessonStates(course: Course, p: Progress) {
@@ -29,7 +30,17 @@ export function PathView({ course }: { course: Course }) {
   const hydrated = useHydrated();
   const states = new Map(lessonStates(course, p).map((s) => [s.id, s]));
   const meta = LANG_META[course.lang];
-  const { done, total } = courseProgress(course, p);
+  const { done, total, next } = courseProgress(course, p);
+  // Finished units fold away so the path opens on what's next; any can be reopened.
+  const [openUnits, setOpenUnits] = useState<Record<string, boolean>>({});
+  const currentRef = useRef<HTMLLIElement>(null);
+  const scrolled = useRef(false);
+  useEffect(() => {
+    if (!hydrated || scrolled.current || done === 0) return;
+    scrolled.current = true;
+    const el = currentRef.current;
+    if (el) el.scrollIntoView({ block: "center" });
+  }, [hydrated, done]);
 
   return (
     <div>
@@ -69,6 +80,7 @@ export function PathView({ course }: { course: Course }) {
       <ol className="relative flex flex-col" aria-label={`${course.name} units`}>
         {course.units.map((u, ui) => {
           const unitDone = u.lessons.every((l) => states.get(l.id)?.completed);
+          const folded = hydrated && unitDone && !openUnits[u.id];
           const offset = ui % 2 === 0 ? "md:mr-[18%]" : "md:ml-[18%]";
           return (
             <li key={u.id} className="flex flex-col">
@@ -85,12 +97,29 @@ export function PathView({ course }: { course: Course }) {
                     </p>
                   </div>
                   {unitDone && hydrated && (
-                    <span className="grid h-7 w-7 shrink-0 place-items-center rounded-full text-on-accent" style={{ background: meta.color }} role="img" aria-label="Unit complete">
-                      <IconCheck size={16} />
-                    </span>
+                    <>
+                      <Link href={`/revise?lang=${course.lang}`} className="hidden shrink-0 items-center gap-1 rounded-lg px-2 py-1 text-[13px] font-semibold hover:bg-surface sm:flex" style={{ color: meta.ink }} title="Revise this course's ideas as flashcards">
+                        <IconCards size={15} />
+                        Flashcards
+                      </Link>
+                      <button
+                        type="button"
+                        onClick={() => setOpenUnits((o) => ({ ...o, [u.id]: !o[u.id] }))}
+                        aria-expanded={!folded}
+                        aria-controls={`${u.id}-lessons`}
+                        className="flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] font-semibold hover:bg-surface"
+                        style={{ color: meta.ink }}
+                      >
+                        <span className="grid h-6 w-6 place-items-center rounded-full text-on-accent" style={{ background: meta.color }} role="img" aria-label="Unit complete">
+                          <IconCheck size={14} />
+                        </span>
+                        {folded ? `Show ${u.lessons.length}` : "Hide"}
+                        <IconChevron size={14} className={`transition-transform ${folded ? "rotate-90" : "-rotate-90"}`} />
+                      </button>
+                    </>
                   )}
                 </header>
-                <ul>
+                <ul id={`${u.id}-lessons`} hidden={folded}>
                   {u.lessons.map((l) => {
                     const s = states.get(l.id)!;
                     const codeCount = l.exercises.filter((e) => e.type === "code").length;
@@ -119,17 +148,30 @@ export function PathView({ course }: { course: Course }) {
                             {done === 0 ? "Start" : "Continue"}
                           </span>
                         )}
-                        {s.completed && hydrated && <span className="text-sm font-medium text-muted">Review</span>}
+                        {s.completed && hydrated && <span className="text-sm font-medium text-muted">Redo</span>}
                       </>
                     );
                     return (
-                      <li key={l.id} className="border-b border-line last:border-0">
+                      <li key={l.id} ref={next?.id === l.id ? currentRef : undefined} className="flex items-stretch border-b border-line last:border-0">
                         {s.unlocked ? (
-                          <Link href={`/lesson/${l.id}`} className="flex items-center gap-3 px-4 py-3 hover:bg-sunk">
-                            {inner}
-                          </Link>
+                          <>
+                            <Link href={`/lesson/${l.id}`} className="flex min-w-0 flex-1 items-center gap-3 px-4 py-3 hover:bg-sunk">
+                              {inner}
+                            </Link>
+                            {s.completed && hydrated && (
+                              <Link
+                                href={`/revise?lesson=${l.id}`}
+                                className="flex shrink-0 items-center gap-1.5 border-l border-line px-3 text-sm font-medium text-muted hover:bg-sunk hover:text-ink"
+                                aria-label={`Recap “${l.title}” as flashcards`}
+                                title="1-minute flashcard recap of this lesson's ideas"
+                              >
+                                <IconCards size={16} />
+                                <span className="hidden sm:inline">Recap</span>
+                              </Link>
+                            )}
+                          </>
                         ) : (
-                          <div className="flex items-center gap-3 px-4 py-3" aria-disabled>
+                          <div className="flex flex-1 items-center gap-3 px-4 py-3" aria-disabled>
                             {inner}
                           </div>
                         )}

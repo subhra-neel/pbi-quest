@@ -4,6 +4,7 @@ import { COURSES } from "@/content";
 import { LangMark } from "@/components/lang-mark";
 import { IconFlame, IconHeart, IconPractice, IconTerminal, IconTrophy, IconX } from "@/components/icons";
 import { DailyCard } from "@/components/daily-card";
+import { FlashcardsCard } from "@/components/flashcards-card";
 import { EXAM_MIN_LESSONS, mistakesInScope } from "@/lib/scope";
 import { dueLessons, EXAM_PASS, useHydrated, useProgress } from "@/lib/store";
 
@@ -30,6 +31,7 @@ export default function PracticePage() {
       ) : (
         <div className="grid gap-3 md:grid-cols-2">
           <DailyCard className="md:col-span-2" />
+          <FlashcardsCard className="md:col-span-2" always />
           <Link href="/review?mode=due" className={card}>
             <IconFlame size={26} className={`mt-0.5 ${due ? "text-[#f08c00]" : "text-muted"}`} />
             <div>

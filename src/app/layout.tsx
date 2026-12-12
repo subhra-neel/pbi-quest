@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AuthProvider } from "@/lib/sync";
+import { PaletteProvider } from "@/components/command-palette";
 
 export const metadata: Metadata = {
   title: { default: "PBI Quest", template: "%s · PBI Quest" },
@@ -32,7 +33,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         />
       </head>
       <body className="min-h-full">
-        <AuthProvider>{children}</AuthProvider>
+        <AuthProvider>
+          <PaletteProvider>{children}</PaletteProvider>
+        </AuthProvider>
       </body>
     </html>
   );

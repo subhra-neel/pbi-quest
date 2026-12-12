@@ -4,6 +4,7 @@
  * Supabase. A tiny external store so every component sees the same state.
  */
 import { useSyncExternalStore } from "react";
+import { mergeCards, rateCard, type CardState, type Rating } from "./flashcards";
 
 export interface LessonRecord {
   completedAt: number;
@@ -29,6 +30,8 @@ export interface Progress {
   labs: Record<string, number[]>;
   /** The latest daily test taken: its day and first-try score. */
   daily?: DailyRecord;
+  /** Concept flashcards: exercise id -> Leitner state. */
+  cards: Record<string, CardState>;
   updatedAt: number;
 }
 
@@ -66,6 +69,7 @@ export function emptyProgress(): Progress {
     codeSolved: 0,
     exams: {},
     labs: {},
+    cards: {},
     updatedAt: 0,
   };
 }
@@ -325,6 +329,11 @@ export function markReviewed(lessonIds: string[]) {
   });
 }
 
+/** Rate a concept flashcard ("knew" or "shaky") and schedule its return. */
+export function rateConcept(id: string, rating: Rating, now = Date.now()) {
+  update((p) => ({ ...p, cards: { ...(p.cards ?? {}), [id]: rateCard(p.cards?.[id], rating, now) } }));
+}
+
 // ---------------------------------------------------------------------------
 // Achievements
 // ---------------------------------------------------------------------------
@@ -389,6 +398,7 @@ export function mergeProgress(a: Progress, b: Progress): Progress {
     drafts: { ...a.drafts, ...b.drafts },
     exams: mergeExams(a.exams ?? {}, b.exams ?? {}),
     labs: mergeLabs(a.labs ?? {}, b.labs ?? {}),
+    cards: mergeCards(a.cards, b.cards),
     daily: (b.daily?.date ?? "") > (a.daily?.date ?? "") ? b.daily : (a.daily ?? b.daily),
     updatedAt: Math.max(a.updatedAt, b.updatedAt),
   };

@@ -42,6 +42,20 @@ an Excel workbook and per-table CSVs (`/data/pedal-and-co.xlsx`,
   WAPE, budget variance, profit ladder, AR aging, DSO, cash balance, cash
   conversion cycle) — with concept cards and analogies, multiple choice,
   fill-in-the-blank, arrange-the-code, matching, and graded coding challenges
+- Flashcards (`/revise`, `src/lib/flashcards.ts`): every concept card from a
+  finished lesson becomes a flip card (idea → explanation, analogy, example).
+  "Knew it" moves it up a Leitner box (back in 3, 7, 16, 35 days), "Shaky"
+  sends it back to tomorrow and once more to the end of the round. Ratings live
+  in `progress.cards` and merge per card on sync. `/revise?lang=dax` for one
+  course, `/revise?lesson=<id>` for a one-lesson recap (the Recap button on
+  finished lessons and the "What you learned" list at the end of a lesson)
+- Search anything with Ctrl/⌘ + K or `/` (`src/lib/search.ts`,
+  `src/components/command-palette.tsx`): lessons, concepts (opens the handbook
+  at that card), error messages, projects and pages
+- In a lesson: a Notes drawer (button or N) re-shows the lesson's concept cards
+  reached so far; Python/R/SQL engines start loading when the lesson opens; a
+  "Leave this lesson?" check once you've started. The path scrolls to your
+  current lesson and folds finished units
 - Coding challenges are graded by running your code and a reference solution
   and comparing results, with hints, a target-result preview and "show solution"
 - "Crisp, clean visuals" units for Python (matplotlib) and R (base graphics):
